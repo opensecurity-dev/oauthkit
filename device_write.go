@@ -32,9 +32,12 @@ func (f *Fosite) WriteDeviceResponse(ctx context.Context, rw http.ResponseWriter
 	}
 
 	r, err := json.Marshal(deviceResponse)
-	rw.Write(r)
 	if err != nil {
 		http.Error(rw, ErrServerError.WithWrap(err).WithDebug(err.Error()).Error(), http.StatusInternalServerError)
 		return
 	}
+
+	rw.WriteHeader(http.StatusOK)
+	// The response is complete; a failed write means the client went away.
+	_, _ = rw.Write(r)
 }

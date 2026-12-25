@@ -41,7 +41,7 @@ func (f *Fosite) NewRevocationRequest(ctx context.Context, r *http.Request) (err
 
 	if r.Method != "POST" {
 		return errorsx.WithStack(ErrInvalidRequest.WithHintf("HTTP method is '%s' but expected 'POST'.", r.Method))
-	} else if err := r.ParseMultipartForm(1 << 20); err != nil && err != http.ErrNotMultipart {
+	} else if err := parseRequestForm(r); err != nil {
 		return errorsx.WithStack(ErrInvalidRequest.WithHint("Unable to parse HTTP body, make sure to send a properly formatted form request body.").WithWrap(err).WithDebug(err.Error()))
 	} else if len(r.PostForm) == 0 {
 		return errorsx.WithStack(ErrInvalidRequest.WithHint("The POST body can not be empty."))

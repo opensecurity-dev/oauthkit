@@ -6,6 +6,7 @@ package oauthkit
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"time"
 
 	"github.com/dgraph-io/ristretto"
@@ -15,6 +16,10 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 )
+
+// maxJWKSResponseSize is the largest JSON Web Key Set read from a client's
+// jwks_uri. A key set holds a handful of public keys, far below this.
+const maxJWKSResponseSize = 1 << 20
 
 const defaultJWKSFetcherStrategyCachePrefix = "github.com/opensecurity-dev/oauthkit.DefaultJWKSFetcherStrategy:"
 
@@ -112,14 +117,15 @@ func (s *DefaultJWKSFetcherStrategy) Resolve(ctx context.Context, location strin
 		if err != nil {
 			return nil, errorsx.WithStack(ErrServerError.WithHintf("Unable to fetch JSON Web Keys from location '%s'. Check for typos or other network issues.", location).WithWrap(err).WithDebug(err.Error()))
 		}
-		defer response.Body.Close()
+		// Closing the body only releases the connection; there is nothing to do if it fails.
+		defer func() { _ = response.Body.Close() }()
 
 		if response.StatusCode < 200 || response.StatusCode >= 400 {
 			return nil, errorsx.WithStack(ErrServerError.WithHintf("Expected successful status code in range of 200 - 399 from location '%s' but received code %d.", location, response.StatusCode))
 		}
 
 		var set jose.JSONWebKeySet
-		if err := json.NewDecoder(response.Body).Decode(&set); err != nil {
+		if err := json.NewDecoder(io.LimitReader(response.Body, maxJWKSResponseSize)).Decode(&set); err != nil {
 			return nil, errorsx.WithStack(ErrServerError.WithHintf("Unable to decode JSON Web Keys from location '%s'. Please check for typos and if the URL returns valid JSON.", location).WithWrap(err).WithDebug(err.Error()))
 		}
 
