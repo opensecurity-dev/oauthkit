@@ -26,10 +26,13 @@ the specifications it implements and are reviewed with that in mind.
 
 4. If you change an interface that has a mock in `internal/`, regenerate the
    mocks with `make gen`.
-5. Write commit messages in the
+5. If you change behavior a guide describes, update the page under `docs/`.
+   To preview the site, install Zensical with
+   `pip install -r requirements-docs.txt` and run `make docs-serve`.
+6. Write commit messages in the
    [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
    format, for example `fix(pkce): reject an empty code_verifier`.
-6. Open a pull request.
+7. Open a pull request.
 
 ## Code of Conduct
 

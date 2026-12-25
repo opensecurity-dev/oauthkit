@@ -12,6 +12,12 @@ lint:  # runs golangci-lint
 vulncheck:  # scans for known vulnerabilities
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
+docs:  # builds the documentation site into site/ (pip install -r requirements-docs.txt)
+	zensical build --strict
+
+docs-serve:  # serves the documentation site with live reload
+	zensical serve
+
 gen: .bin/goimports .bin/mockgen  # generates mocks
 	./generate-mocks.sh
 
