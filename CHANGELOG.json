@@ -1,0 +1,117 @@
+{
+  "irVersion": "1.0",
+  "project": "oauthkit",
+  "repository": "https://github.com/opensecurity-dev/oauthkit",
+  "versioning": "semver",
+  "commitConvention": "conventional",
+  "releases": [
+    {
+      "version": "v0.50.0",
+      "date": "2026-12-25",
+      "highlights": [
+        {
+          "description": "First release of oauthkit, a maintained continuation of `github.com/ory/fosite` that keeps fosite's API and full history under the Apache 2.0 license"
+        },
+        {
+          "description": "Moves from go-jose v3 to v4, fixing the go-jose v3 vulnerabilities reachable through token parsing, and bounds request bodies and fetched documents"
+        }
+      ],
+      "breaking": [
+        {
+          "description": "The module path is `github.com/opensecurity-dev/oauthkit` and the root package is named `oauthkit`; exported identifiers are unchanged",
+          "commit": "55b3686"
+        },
+        {
+          "description": "Public APIs use `github.com/go-jose/go-jose/v4` types in place of go-jose v3, and Go 1.26 or later is required",
+          "commit": "62d6ce7"
+        },
+        {
+          "description": "Request bodies over `MaxRequestBodySize` (1 MiB) are rejected instead of being spilled to temporary files or accepted unchecked",
+          "commit": "00372f4"
+        }
+      ],
+      "upgradeGuide": [
+        {
+          "description": "Replace the import path `github.com/ory/fosite` with `github.com/opensecurity-dev/oauthkit` and the package qualifier `fosite.` with `oauthkit.`, keeping subpackage paths the same"
+        },
+        {
+          "description": "Replace go-jose v3 imports with `github.com/go-jose/go-jose/v4`: pass the accepted signature algorithms to `jwt.ParseSigned` and `jose.ParseSigned` (`token/jwt.SignatureAlgorithms` in oauthkit lists the ones oauthkit accepts), and call `Serialize()` instead of `CompactSerialize()`"
+        },
+        {
+          "description": "Use RSA keys of at least 2048 bits; Go refuses keys under 1024 bits"
+        }
+      ],
+      "security": [
+        {
+          "description": "Move to go-jose v4.1.9, which fixes GO-2026-6810, GO-2026-6812 and GO-2026-6813 in go-jose v3; token parsing accepts only the listed signature algorithms, and JWT-bearer assertions only asymmetric ones",
+          "commit": "62d6ce7"
+        },
+        {
+          "description": "Cap request bodies at 1 MiB with `http.MaxBytesReader` on the token, authorize, pushed authorization, introspection and revocation endpoints, so multipart bodies can no longer fill the disk with temporary files",
+          "commit": "00372f4"
+        },
+        {
+          "description": "Cap a client's JSON Web Key Set fetched from `jwks_uri` at 1 MiB, and a `request_uri` document at 10 MiB",
+          "commit": "00372f4"
+        },
+        {
+          "description": "Pass the request context when fetching a `request_uri`",
+          "commit": "510a36a",
+          "author": "Arne Luenser"
+        }
+      ],
+      "fixed": [
+        {
+          "description": "`handler/oauth2`: storage errors in refresh token handling are no longer used as debug format strings",
+          "commit": "19ca822"
+        },
+        {
+          "description": "`WriteDeviceResponse` checks the encoding error before writing, so a failed encoding no longer writes a partial body",
+          "commit": "00372f4"
+        }
+      ],
+      "dependencies": [
+        {
+          "description": "update `golang.org/x/net` to v0.65.0, `golang.org/x/crypto` to v0.62.0, `golang.org/x/oauth2` to v0.38.0, `github.com/ory/x` to v0.0.729 and OpenTelemetry to v1.48.0",
+          "commit": "d647c9a"
+        }
+      ],
+      "documentation": [
+        {
+          "description": "New README with the standards implemented and a migration guide from fosite, a detailed guide in `docs/guide.md`, a security policy, contributing guidelines, and a NOTICE crediting fosite's authors; fosite's changelog and history are kept in `docs/history`",
+          "commit": "2888153"
+        },
+        {
+          "description": "Truncate the RFC sample tokens quoted in the docs",
+          "commit": "c194708"
+        }
+      ],
+      "build": [
+        {
+          "description": "CI runs tests on Go 1.26 and 1.27 on Linux, macOS and Windows, a race detector job, golangci-lint, CodeQL and govulncheck, with Dependabot updates",
+          "commit": "02669f1"
+        }
+      ],
+      "tests": [
+        {
+          "description": "Tests check the errors they ignored, use context.Background instead of the deprecated NoContext, and use 2048-bit RSA keys",
+          "commit": "cc708b5"
+        },
+        {
+          "description": "The memory store test no longer copies the store's lock",
+          "commit": "ef5c635"
+        },
+        {
+          "description": "The JWKS cache TTL test polls for expiry, so it passes on Windows",
+          "commit": "b0670cd"
+        }
+      ],
+      "internal": [
+        {
+          "description": "Satisfy golangci-lint with gosec and staticcheck enabled",
+          "commit": "b9e11a3"
+        }
+      ]
+    }
+  ]
+}
