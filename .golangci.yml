@@ -1,16 +1,11 @@
+version: "2"
+run:
+  timeout: 8m
 linters:
   enable:
     - gosec
-  disable:
-    - ineffassign
-    - deadcode
-    - unused
-    - structcheck
-    - gosimple
-    - bodyclose
-    - staticcheck
-
-run:
-  skip-files:
-    - ".+_test.go"
-    - ".+_test_.+.go"
+    - misspell
+formatters:
+  enable:
+    - gofmt
+    - goimports
