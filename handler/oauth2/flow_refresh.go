@@ -216,14 +216,14 @@ func (c *RefreshTokenGrantHandler) handleRefreshTokenEndpointStorageError(ctx co
 
 	if errors.Is(storageErr, oauthkit.ErrSerializationFailure) {
 		return errorsx.WithStack(oauthkit.ErrInvalidRequest.
-			WithDebugf(storageErr.Error()).
+			WithDebug(storageErr.Error()).
 			WithWrap(storageErr).
 			WithHint("Failed to refresh token because of multiple concurrent requests using the same token. Please retry the request."))
 	}
 
 	if errors.Is(storageErr, oauthkit.ErrNotFound) || errors.Is(storageErr, oauthkit.ErrInactiveToken) {
 		return errorsx.WithStack(oauthkit.ErrInvalidRequest.
-			WithDebugf(storageErr.Error()).
+			WithDebug(storageErr.Error()).
 			WithWrap(storageErr).
 			WithHint("Failed to refresh token. Please retry the request."))
 	}
