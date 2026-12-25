@@ -113,11 +113,13 @@ func authCallbackHandler(t *testing.T) func(rw http.ResponseWriter, req *http.Re
 		}
 
 		if q.Get("code") != "" {
-			rw.Write([]byte("code: ok"))
+			_, err := rw.Write([]byte("code: ok"))
+			assert.NoError(t, err)
 		}
 		if q.Get("error") != "" {
 			rw.WriteHeader(http.StatusNotAcceptable)
-			rw.Write([]byte("error: " + q.Get("error")))
+			_, err := rw.Write([]byte("error: " + q.Get("error")))
+			assert.NoError(t, err)
 		}
 
 	}
@@ -125,7 +127,9 @@ func authCallbackHandler(t *testing.T) func(rw http.ResponseWriter, req *http.Re
 
 func tokenEndpointHandler(t *testing.T, provider oauthkit.OAuth2Provider) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		req.ParseMultipartForm(1 << 20)
+		if err := req.ParseMultipartForm(1 << 20); err != nil && err != http.ErrNotMultipart {
+			t.Errorf("parse token request form: %v", err)
+		}
 		ctx := oauthkit.NewContext()
 
 		accessRequest, err := provider.NewAccessRequest(ctx, req, &oauth2.JWTSession{})

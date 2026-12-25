@@ -150,7 +150,7 @@ func runDeviceFlowAccessTokenTest(t *testing.T) {
 
 	req, err := fositeStore.GetDeviceCodeSession(context.TODO(), deviceCodeSignature, nil)
 	require.NoError(t, err)
-	fositeStore.CreateOpenIDConnectSession(context.TODO(), deviceCodeSignature, req)
+	require.NoError(t, fositeStore.CreateOpenIDConnectSession(context.TODO(), deviceCodeSignature, req))
 
 	d := fositeStore.DeviceAuths[deviceCodeSignature]
 	d.SetUserCodeState(oauthkit.UserCodeAccepted)
@@ -208,6 +208,7 @@ func runDeviceFlowAccessTokenTest(t *testing.T) {
 		{
 			description: "should pass",
 			check: func(t *testing.T, token *goauth.Token, err error) {
+				require.NoError(t, err)
 				assert.Equal(t, "bearer", token.TokenType)
 				assert.NotEmpty(t, token.AccessToken)
 				assert.NotEmpty(t, token.RefreshToken)
@@ -215,6 +216,7 @@ func runDeviceFlowAccessTokenTest(t *testing.T) {
 
 				tokenSource := oauthClient.TokenSource(context.Background(), token)
 				refreshed, err := tokenSource.Token()
+				require.NoError(t, err)
 
 				assert.NotEmpty(t, refreshed.AccessToken)
 				assert.NotEmpty(t, refreshed.RefreshToken)

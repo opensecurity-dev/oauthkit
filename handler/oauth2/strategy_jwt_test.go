@@ -80,7 +80,7 @@ var jwtValidCaseWithZeroRefreshExpiry = func(tokenType oauthkit.TokenType) *oaut
 				Extra: make(map[string]interface{}),
 			},
 			ExpiresAt: map[oauthkit.TokenType]time.Time{
-				tokenType:           time.Now().UTC().Add(time.Hour),
+				tokenType:             time.Now().UTC().Add(time.Hour),
 				oauthkit.RefreshToken: {},
 			},
 		},
@@ -110,7 +110,7 @@ var jwtValidCaseWithRefreshExpiry = func(tokenType oauthkit.TokenType) *oauthkit
 				Extra: make(map[string]interface{}),
 			},
 			ExpiresAt: map[oauthkit.TokenType]time.Time{
-				tokenType:           time.Now().UTC().Add(time.Hour),
+				tokenType:             time.Now().UTC().Add(time.Hour),
 				oauthkit.RefreshToken: time.Now().UTC().Add(time.Hour * 2).Round(time.Hour),
 			},
 		},

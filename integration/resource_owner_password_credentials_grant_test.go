@@ -28,7 +28,7 @@ func TestResourceOwnerPasswordCredentialsFlow(t *testing.T) {
 }
 
 func runResourceOwnerPasswordCredentialsGrantTest(t *testing.T, strategy hst.AccessTokenStrategy) {
-	f := compose.Compose(new(oauthkit.Config), fositeStore, strategy, compose.OAuth2ResourceOwnerPasswordCredentialsFactory)
+	f := compose.Compose(new(oauthkit.Config), fositeStore, strategy, compose.OAuth2ResourceOwnerPasswordCredentialsFactory) //nolint:staticcheck // SA1019: this test covers the deprecated grant.
 	ts := mockServer(t, f, &oauthkit.DefaultSession{})
 	defer ts.Close()
 

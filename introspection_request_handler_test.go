@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/opensecurity-dev/oauthkit"
 	. "github.com/opensecurity-dev/oauthkit"
 	"github.com/opensecurity-dev/oauthkit/compose"
 	"github.com/opensecurity-dev/oauthkit/internal"
@@ -77,8 +76,8 @@ func TestIntrospectionResponseTokenUse(t *testing.T) {
 	}
 }
 func TestIntrospectionResponse(t *testing.T) {
-	r := &oauthkit.IntrospectionResponse{
-		AccessRequester: oauthkit.NewAccessRequest(nil),
+	r := &IntrospectionResponse{
+		AccessRequester: NewAccessRequest(nil),
 		Active:          true,
 	}
 

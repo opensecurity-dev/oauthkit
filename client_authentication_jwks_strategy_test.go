@@ -167,7 +167,8 @@ func TestDefaultJWKSFetcherStrategy(t *testing.T) {
 	t.Run("case=error_encoding", func(t *testing.T) {
 		s := NewDefaultJWKSFetcherStrategy()
 		h = func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte("[]"))
+			_, err := w.Write([]byte("[]"))
+			require.NoError(t, err)
 		}
 		ts := httptest.NewServer(h)
 		defer ts.Close()

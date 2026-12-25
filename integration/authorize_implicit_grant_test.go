@@ -4,6 +4,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -94,7 +95,7 @@ func runTestAuthorizeImplicitGrant(t *testing.T, strategy interface{}) {
 			c.setup()
 
 			var callbackURL *url.URL
-			authURL := strings.Replace(oauthClient.AuthCodeURL(state, c.params...), "response_type=code", "response_type=token", -1)
+			authURL := strings.ReplaceAll(oauthClient.AuthCodeURL(state, c.params...), "response_type=code", "response_type=token")
 			client := &http.Client{
 				CheckRedirect: func(req *http.Request, via []*http.Request) error {
 					callbackURL = req.URL
@@ -116,7 +117,7 @@ func runTestAuthorizeImplicitGrant(t *testing.T, strategy interface{}) {
 					Expiry:       time.Now().UTC().Add(time.Duration(expires) * time.Second),
 				}
 
-				httpClient := oauthClient.Client(goauth.NoContext, token)
+				httpClient := oauthClient.Client(context.Background(), token)
 				resp, err := httpClient.Get(ts.URL + "/info")
 				require.NoError(t, err)
 				assert.Equal(t, http.StatusOK, resp.StatusCode)

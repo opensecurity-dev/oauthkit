@@ -52,7 +52,8 @@ func (c *Introspect) IntrospectToken(
 		return nil, err
 	}
 
-	defer response.Body.Close()
+	// Closing the body only releases the connection; there is nothing to do if it fails.
+	defer func() { _ = response.Body.Close() }()
 
 	body, err := io.ReadAll(response.Body)
 	if err != nil {

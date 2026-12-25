@@ -4,6 +4,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -85,7 +86,7 @@ func runAuthorizeCodeGrantWithPublicClientAndPKCETest(t *testing.T, strategy int
 
 			if resp.StatusCode == http.StatusOK {
 				// This should fail because no verifier was given
-				// _, err := oauthClient.Exchange(goauth.NoContext, resp.Request.URL.Query().Get("code"))
+				// _, err := oauthClient.Exchange(context.Background(), resp.Request.URL.Query().Get("code"))
 				// require.Error(t, err)
 				// require.Empty(t, token.AccessToken)
 				t.Logf("Got redirect url: %s", resp.Request.URL)
@@ -98,7 +99,7 @@ func runAuthorizeCodeGrantWithPublicClientAndPKCETest(t *testing.T, strategy int
 					"code_verifier": {verifier},
 				})
 				require.NoError(t, err)
-				defer resp.Body.Close()
+				defer func() { require.NoError(t, resp.Body.Close()) }()
 
 				body, err := io.ReadAll(resp.Body)
 				require.NoError(t, err)
@@ -117,7 +118,7 @@ func runAuthorizeCodeGrantWithPublicClientAndPKCETest(t *testing.T, strategy int
 
 				require.NotEmpty(t, token.AccessToken, "Got body: %s", string(body))
 
-				httpClient := oauthClient.Client(goauth.NoContext, &token)
+				httpClient := oauthClient.Client(context.Background(), &token)
 				resp, err = httpClient.Get(ts.URL + "/info")
 				require.NoError(t, err)
 				assert.Equal(t, http.StatusOK, resp.StatusCode)

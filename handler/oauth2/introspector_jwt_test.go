@@ -84,7 +84,7 @@ func TestIntrospectJWT(t *testing.T) {
 				require.Len(t, parts, 3, "%s - %v", token, parts)
 				dec, err := base64.RawURLEncoding.DecodeString(parts[1])
 				assert.NoError(t, err)
-				s := strings.Replace(string(dec), "peter", "piper", -1)
+				s := strings.ReplaceAll(string(dec), "peter", "piper")
 				parts[1] = base64.RawURLEncoding.EncodeToString([]byte(s))
 				return strings.Join(parts, ".")
 			},

@@ -143,14 +143,17 @@ func TestGenerateJWT(t *testing.T) {
 
 			sig, err = tc.strategy.Validate(context.TODO(), token)
 			require.NoError(t, err)
+			require.NotEmpty(t, sig)
 
 			sig, err = tc.strategy.Validate(context.TODO(), token+"."+"0123456789")
 			require.Error(t, err)
+			require.Empty(t, sig)
 
 			partToken := strings.Split(token, ".")[2]
 
 			sig, err = tc.strategy.Validate(context.TODO(), partToken)
 			require.Error(t, err)
+			require.Empty(t, sig)
 
 			// Reset private key
 			tc.resetKey(tc.strategy)
@@ -159,18 +162,19 @@ func TestGenerateJWT(t *testing.T) {
 			claims = &JWTClaims{
 				ExpiresAt: time.Now().UTC().Add(-time.Hour),
 			}
-			token, sig, err = tc.strategy.Generate(context.TODO(), claims.ToMapClaims(), header)
+			token, _, err = tc.strategy.Generate(context.TODO(), claims.ToMapClaims(), header)
 			require.NoError(t, err)
 			require.NotNil(t, token)
 
 			sig, err = tc.strategy.Validate(context.TODO(), token)
 			require.Error(t, err)
+			require.Empty(t, sig)
 
 			// Lets validate the nbf claim
 			claims = &JWTClaims{
 				NotBefore: time.Now().UTC().Add(time.Hour),
 			}
-			token, sig, err = tc.strategy.Generate(context.TODO(), claims.ToMapClaims(), header)
+			token, _, err = tc.strategy.Generate(context.TODO(), claims.ToMapClaims(), header)
 			require.NoError(t, err)
 			require.NotNil(t, token)
 			//t.Logf("%s.%s", token, sig)

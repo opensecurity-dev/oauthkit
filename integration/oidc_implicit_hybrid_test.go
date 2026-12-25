@@ -106,14 +106,14 @@ func TestOIDCImplicitFlow(t *testing.T) {
 			c.setup()
 
 			var callbackURL *url.URL
-			authURL := strings.Replace(oauthClient.AuthCodeURL(state), "response_type=code", "response_type="+c.responseType, -1) + "&nonce=" + c.nonce
+			authURL := strings.ReplaceAll(oauthClient.AuthCodeURL(state), "response_type=code", "response_type="+c.responseType) + "&nonce=" + c.nonce
 			client := &http.Client{
 				CheckRedirect: func(req *http.Request, via []*http.Request) error {
 					callbackURL = req.URL
 					return errors.New("Dont follow redirects")
 				},
 			}
-			resp, err := client.Get(authURL)
+			_, err := client.Get(authURL)
 			require.Error(t, err)
 
 			t.Logf("Response (%d): %s", k, callbackURL.String())
@@ -153,7 +153,7 @@ func TestOIDCImplicitFlow(t *testing.T) {
 			}
 
 			httpClient := oauthClient.Client(context.Background(), token)
-			resp, err = httpClient.Get(ts.URL + "/info")
+			resp, err := httpClient.Get(ts.URL + "/info")
 			require.NoError(t, err)
 			assert.Equal(t, http.StatusOK, resp.StatusCode)
 			t.Logf("Passed test case (%d) %s", k, c.description)

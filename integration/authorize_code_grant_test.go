@@ -4,6 +4,7 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -130,11 +131,11 @@ func runAuthorizeCodeGrantTest(t *testing.T, strategy interface{}) {
 			require.Equal(t, c.authStatusCode, resp.StatusCode)
 
 			if resp.StatusCode == http.StatusOK {
-				token, err := oauthClient.Exchange(goauth.NoContext, resp.Request.URL.Query().Get("code"))
+				token, err := oauthClient.Exchange(context.Background(), resp.Request.URL.Query().Get("code"))
 				require.NoError(t, err)
 				require.NotEmpty(t, token.AccessToken)
 
-				httpClient := oauthClient.Client(goauth.NoContext, token)
+				httpClient := oauthClient.Client(context.Background(), token)
 				resp, err := httpClient.Get(ts.URL + "/info")
 				require.NoError(t, err)
 				assert.Equal(t, http.StatusOK, resp.StatusCode)
@@ -152,17 +153,16 @@ func runAuthorizeCodeGrantDupeCodeTest(t *testing.T, strategy interface{}) {
 	ts := mockServer(t, f, &oauthkit.DefaultSession{})
 	defer ts.Close()
 
-	oauthClient := newOAuth2Client(ts)
 	fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
 
-	oauthClient = newOAuth2Client(ts)
+	oauthClient := newOAuth2Client(ts)
 	state := "12345678901234567890"
 
 	resp, err := http.Get(oauthClient.AuthCodeURL(state))
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
-	token, err := oauthClient.Exchange(goauth.NoContext, resp.Request.URL.Query().Get("code"))
+	token, err := oauthClient.Exchange(context.Background(), resp.Request.URL.Query().Get("code"))
 	require.NoError(t, err)
 	require.NotEmpty(t, token.AccessToken)
 
@@ -174,7 +174,7 @@ func runAuthorizeCodeGrantDupeCodeTest(t *testing.T, strategy interface{}) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
-	_, err = oauthClient.Exchange(goauth.NoContext, resp.Request.URL.Query().Get("code"))
+	_, err = oauthClient.Exchange(context.Background(), resp.Request.URL.Query().Get("code"))
 	require.Error(t, err)
 
 	resp, err = http.DefaultClient.Get(ts.URL + "/info")

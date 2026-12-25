@@ -181,7 +181,7 @@ func TestOpenIDConnectExplicitFlow(t *testing.T) {
 
 			resp, err := http.Get(c.setup(oauthClient))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() { assert.NoError(t, resp.Body.Close()) }()
 
 			body, _ := io.ReadAll(resp.Body)
 			require.Equal(t, c.authStatusCode, resp.StatusCode, "Got response: %s", body)
