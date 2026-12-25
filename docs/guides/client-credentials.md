@@ -24,7 +24,7 @@ aim, this _how-to_ configures:
 
 `token_handler.go`
 
-````golang
+```go
 package main
 
 import (
@@ -80,7 +80,7 @@ func (t *tokenHandler) TokenHandler(w http.ResponseWriter, r *http.Request) {
 	t.oauth.WriteAccessResponse(w, ar, response)
 }
 
-````
+```
 
 `main.go`
 

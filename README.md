@@ -67,16 +67,22 @@ continuation.
 
 ## Documentation
 
-- [Guide](docs/guide.md): scopes, translations, a quickstart, storage and
-  handlers.
+The documentation site is at
+[opensecurity-dev.github.io/oauthkit](https://opensecurity-dev.github.io/oauthkit/):
+
+- [Getting started](docs/getting-started.md): a complete authorization server.
+- [Migrating from fosite](docs/migrating.md).
+- Guides to [scopes](docs/guides/scopes.md),
+  [storage and handlers](docs/guides/storage-and-handlers.md), the
+  [client credentials grant](docs/guides/client-credentials.md) and
+  [translating error messages](docs/guides/translations.md).
 - [API reference](https://pkg.go.dev/github.com/opensecurity-dev/oauthkit).
-- [Client credentials how-to](docs/how-tos/client_credentials_grant.md).
 
 ## Security
 
 oauthkit secures the protocol layer of your server. You still need TLS, CSRF
 protection, secure storage and safe client applications. See the
-[guide's security section](docs/guide.md#a-word-on-security) for what the
+[security page](docs/security.md) for what the
 library covers.
 
 To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please do not
