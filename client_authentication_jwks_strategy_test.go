@@ -77,6 +77,9 @@ func TestDefaultJWKSFetcherStrategy(t *testing.T) {
 		keys, err := s.Resolve(ctx, ts.URL, false)
 		require.NoError(t, err)
 		assert.True(t, len(keys.Key("foo")) == 1)
+		// The cache applies writes asynchronously; wait so the next
+		// Resolve is served from it rather than fetching again.
+		s.(*DefaultJWKSFetcherStrategy).WaitForCache()
 
 		set = &jose.JSONWebKeySet{
 			Keys: []jose.JSONWebKey{
