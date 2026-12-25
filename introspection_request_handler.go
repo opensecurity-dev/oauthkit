@@ -79,7 +79,7 @@ import (
 //	Content-Type: application/x-www-form-urlencoded
 //	Authorization: Bearer 23410913-abewfq.123483
 //
-//	token=2YotnFZFEjr1zCsicMWpAA
+//	token=2YotnFZF...
 //
 // In this example, the protected resource uses a client identifier and
 // client secret to authenticate itself to the introspection endpoint.

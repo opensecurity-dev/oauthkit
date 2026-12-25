@@ -62,10 +62,10 @@ func (t *tokenHandler) TokenHandler(w http.ResponseWriter, r *http.Request) {
 	//
 	// ```
 	// {
-	//	"access_token":"2YotnFZFEjr1zCsicMWpAA",
+	//	"access_token":"2YotnFZF...",
 	//	"token_type":"example",
 	//	"expires_in":3600,
-	//	"refresh_token":"tGzv3JOkF0XG5Qx2TlKWIA",
+	//	"refresh_token":"tGzv3JOk...",
 	//	"example_parameter":"example_value"
 	//  }
 	//  ```
