@@ -118,13 +118,19 @@ func TestDefaultJWKSFetcherStrategy(t *testing.T) {
 	t.Run("JWKSFetcherWithTTL", func(t *testing.T) {
 		ts := initServerWithKey(t)
 
-		s := NewDefaultJWKSFetcherStrategy(JKWKSFetcherWithDefaultTTL(time.Nanosecond))
+		s := NewDefaultJWKSFetcherStrategy(JKWKSFetcherWithDefaultTTL(time.Millisecond))
 		_, err := s.Resolve(ctx, ts.URL, false)
 		require.NoError(t, err)
-		s.(*DefaultJWKSFetcherStrategy).cache.Wait()
+		cache := s.(*DefaultJWKSFetcherStrategy).cache
+		cache.Wait()
 
-		_, ok := s.(*DefaultJWKSFetcherStrategy).cache.Get(defaultJWKSFetcherStrategyCachePrefix + ts.URL)
-		assert.Falsef(t, ok, "expected cache to be empty")
+		// Poll rather than check once: on Windows the clock can read the
+		// same time for several milliseconds, so the entry can still look
+		// fresh immediately after it is stored.
+		assert.Eventually(t, func() bool {
+			_, ok := cache.Get(defaultJWKSFetcherStrategyCachePrefix + ts.URL)
+			return !ok
+		}, 5*time.Second, 5*time.Millisecond, "expected the cached key set to expire")
 	})
 
 	t.Run("JWKSFetcherWithHTTPClient", func(t *testing.T) {
