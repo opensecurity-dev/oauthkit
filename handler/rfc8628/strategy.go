@@ -6,7 +6,7 @@ package rfc8628
 import (
 	"context"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 )
 
 // RFC8628CodeStrategy is the code strategy needed for the DeviceAuthHandler
@@ -31,7 +31,7 @@ type DeviceCodeStrategy interface {
 	GenerateDeviceCode(ctx context.Context) (code string, signature string, err error)
 
 	// ValidateDeviceCode validates the device_code
-	ValidateDeviceCode(ctx context.Context, r fosite.DeviceRequester, code string) (err error)
+	ValidateDeviceCode(ctx context.Context, r oauthkit.DeviceRequester, code string) (err error)
 }
 
 // UserCodeStrategy handles the user_code strategy
@@ -43,5 +43,5 @@ type UserCodeStrategy interface {
 	GenerateUserCode(ctx context.Context) (code string, signature string, err error)
 
 	// ValidateUserCode validates the user_code
-	ValidateUserCode(ctx context.Context, r fosite.DeviceRequester, code string) (err error)
+	ValidateUserCode(ctx context.Context, r oauthkit.DeviceRequester, code string) (err error)
 }

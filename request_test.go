@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite_test
+package oauthkit_test
 
 import (
 	"net/url"
@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	. "github.com/ory/fosite"
+	. "github.com/opensecurity-dev/oauthkit"
 )
 
 func TestRequest(t *testing.T) {

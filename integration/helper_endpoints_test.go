@@ -12,13 +12,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
 )
 
-func tokenRevocationHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite.Session) func(rw http.ResponseWriter, req *http.Request) {
+func tokenRevocationHandler(t *testing.T, oauth2 oauthkit.OAuth2Provider, session oauthkit.Session) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		ctx := fosite.NewContext()
+		ctx := oauthkit.NewContext()
 		err := oauth2.NewRevocationRequest(ctx, req)
 		if err != nil {
 			t.Logf("Revoke request failed because %+v", err)
@@ -27,9 +27,9 @@ func tokenRevocationHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session 
 	}
 }
 
-func tokenIntrospectionHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite.Session) func(rw http.ResponseWriter, req *http.Request) {
+func tokenIntrospectionHandler(t *testing.T, oauth2 oauthkit.OAuth2Provider, session oauthkit.Session) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		ctx := fosite.NewContext()
+		ctx := oauthkit.NewContext()
 		ar, err := oauth2.NewIntrospectionRequest(ctx, req, session)
 		if err != nil {
 			t.Logf("Introspection request failed because: %+v", err)
@@ -41,13 +41,13 @@ func tokenIntrospectionHandler(t *testing.T, oauth2 fosite.OAuth2Provider, sessi
 	}
 }
 
-func tokenInfoHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite.Session) func(rw http.ResponseWriter, req *http.Request) {
+func tokenInfoHandler(t *testing.T, oauth2 oauthkit.OAuth2Provider, session oauthkit.Session) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		ctx := fosite.NewContext()
-		_, resp, err := oauth2.IntrospectToken(ctx, fosite.AccessTokenFromRequest(req), fosite.AccessToken, session)
+		ctx := oauthkit.NewContext()
+		_, resp, err := oauth2.IntrospectToken(ctx, oauthkit.AccessTokenFromRequest(req), oauthkit.AccessToken, session)
 		if err != nil {
 			t.Logf("Info request failed because: %+v", err)
-			var e *fosite.RFC6749Error
+			var e *oauthkit.RFC6749Error
 			require.True(t, errors.As(err, &e))
 			http.Error(rw, e.DescriptionField, e.CodeField)
 			return
@@ -61,9 +61,9 @@ func tokenInfoHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite
 	}
 }
 
-func authEndpointHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite.Session) func(rw http.ResponseWriter, req *http.Request) {
+func authEndpointHandler(t *testing.T, oauth2 oauthkit.OAuth2Provider, session oauthkit.Session) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		ctx := fosite.NewContext()
+		ctx := oauthkit.NewContext()
 
 		ar, err := oauth2.NewAuthorizeRequest(ctx, req)
 		if err != nil {
@@ -123,10 +123,10 @@ func authCallbackHandler(t *testing.T) func(rw http.ResponseWriter, req *http.Re
 	}
 }
 
-func tokenEndpointHandler(t *testing.T, provider fosite.OAuth2Provider) func(rw http.ResponseWriter, req *http.Request) {
+func tokenEndpointHandler(t *testing.T, provider oauthkit.OAuth2Provider) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
 		req.ParseMultipartForm(1 << 20)
-		ctx := fosite.NewContext()
+		ctx := oauthkit.NewContext()
 
 		accessRequest, err := provider.NewAccessRequest(ctx, req, &oauth2.JWTSession{})
 		if err != nil {
@@ -152,9 +152,9 @@ func tokenEndpointHandler(t *testing.T, provider fosite.OAuth2Provider) func(rw 
 	}
 }
 
-func pushedAuthorizeRequestHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite.Session) func(rw http.ResponseWriter, req *http.Request) {
+func pushedAuthorizeRequestHandler(t *testing.T, oauth2 oauthkit.OAuth2Provider, session oauthkit.Session) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		ctx := fosite.NewContext()
+		ctx := oauthkit.NewContext()
 
 		ar, err := oauth2.NewPushedAuthorizeRequest(ctx, req)
 		if err != nil {
@@ -176,9 +176,9 @@ func pushedAuthorizeRequestHandler(t *testing.T, oauth2 fosite.OAuth2Provider, s
 	}
 }
 
-func deviceAuthorizationEndpointHandler(t *testing.T, oauth2 fosite.OAuth2Provider, session fosite.Session) func(rw http.ResponseWriter, req *http.Request) {
+func deviceAuthorizationEndpointHandler(t *testing.T, oauth2 oauthkit.OAuth2Provider, session oauthkit.Session) func(rw http.ResponseWriter, req *http.Request) {
 	return func(rw http.ResponseWriter, req *http.Request) {
-		ctx := fosite.NewContext()
+		ctx := oauthkit.NewContext()
 
 		r, err := oauth2.NewDeviceRequest(ctx, req)
 		if err != nil {

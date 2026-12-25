@@ -14,97 +14,97 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 func TestHandleTokenEndpointRequest(t *testing.T) {
-	h := &OpenIDConnectExplicitHandler{Config: &fosite.Config{}}
-	areq := fosite.NewAccessRequest(nil)
-	areq.Client = &fosite.DefaultClient{
-		//ResponseTypes: fosite.Arguments{"id_token"},
+	h := &OpenIDConnectExplicitHandler{Config: &oauthkit.Config{}}
+	areq := oauthkit.NewAccessRequest(nil)
+	areq.Client = &oauthkit.DefaultClient{
+		//ResponseTypes: oauthkit.Arguments{"id_token"},
 	}
-	assert.EqualError(t, h.HandleTokenEndpointRequest(context.Background(), areq), fosite.ErrUnknownRequest.Error())
+	assert.EqualError(t, h.HandleTokenEndpointRequest(context.Background(), areq), oauthkit.ErrUnknownRequest.Error())
 }
 
 func TestExplicit_PopulateTokenEndpointResponse(t *testing.T) {
 	for k, c := range []struct {
 		description string
-		setup       func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest)
+		setup       func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest)
 		expectErr   error
-		check       func(t *testing.T, aresp *fosite.AccessResponse)
+		check       func(t *testing.T, aresp *oauthkit.AccessResponse)
 	}{
 		{
 			description: "should fail because current request has invalid grant type",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.GrantTypes = fosite.Arguments{"some_other_grant_type"}
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.GrantTypes = oauthkit.Arguments{"some_other_grant_type"}
 			},
-			expectErr: fosite.ErrUnknownRequest,
+			expectErr: oauthkit.ErrUnknownRequest,
 		},
 		{
 			description: "should fail because storage lookup returns not found",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(nil, ErrNoSessionFound)
 			},
-			expectErr: fosite.ErrUnknownRequest,
+			expectErr: oauthkit.ErrUnknownRequest,
 		},
 		{
 			description: "should fail because storage lookup fails",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(nil, errors.New(""))
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail because stored request is missing openid scope",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
-				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(fosite.NewAuthorizeRequest(), nil)
+				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(oauthkit.NewAuthorizeRequest(), nil)
 			},
-			expectErr: fosite.ErrMisconfiguration,
+			expectErr: oauthkit.ErrMisconfiguration,
 		},
 		{
 			description: "should fail because current request's client does not have authorization_code grant type",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.Client = &fosite.DefaultClient{
-					GrantTypes: fosite.Arguments{"some_other_grant_type"},
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.Client = &oauthkit.DefaultClient{
+					GrantTypes: oauthkit.Arguments{"some_other_grant_type"},
 				}
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
-				storedReq := fosite.NewAuthorizeRequest()
-				storedReq.GrantedScope = fosite.Arguments{"openid"}
+				storedReq := oauthkit.NewAuthorizeRequest()
+				storedReq.GrantedScope = oauthkit.Arguments{"openid"}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(storedReq, nil)
 			},
-			expectErr: fosite.ErrUnauthorizedClient,
+			expectErr: oauthkit.ErrUnauthorizedClient,
 		},
 		{
 			description: "should pass with custom client lifespans",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.Client = &fosite.DefaultClientWithCustomTokenLifespans{
-					DefaultClient: &fosite.DefaultClient{
-						GrantTypes: fosite.Arguments{"authorization_code"},
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.Client = &oauthkit.DefaultClientWithCustomTokenLifespans{
+					DefaultClient: &oauthkit.DefaultClient{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
 					},
 					TokenLifespans: &internal.TestLifespans,
 				}
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
 				storedSession := &DefaultSession{
 					Claims: &jwt.IDTokenClaims{Subject: "peter"},
 				}
-				storedReq := fosite.NewAuthorizeRequest()
+				storedReq := oauthkit.NewAuthorizeRequest()
 				storedReq.Session = storedSession
-				storedReq.GrantedScope = fosite.Arguments{"openid"}
+				storedReq.GrantedScope = oauthkit.Arguments{"openid"}
 				storedReq.Form.Set("nonce", "1111111111111111")
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(storedReq, nil)
 				store.EXPECT().DeleteOpenIDConnectSession(gomock.Any(), "foobar").Return(nil)
 			},
-			check: func(t *testing.T, aresp *fosite.AccessResponse) {
+			check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 				assert.NotEmpty(t, aresp.GetExtra("id_token"))
 				idToken, _ := aresp.GetExtra("id_token").(string)
 				decodedIdToken, err := jwt.Parse(idToken, func(token *jwt.Token) (interface{}, error) {
@@ -119,23 +119,23 @@ func TestExplicit_PopulateTokenEndpointResponse(t *testing.T) {
 		},
 		{
 			description: "should pass",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.Client = &fosite.DefaultClient{
-					GrantTypes: fosite.Arguments{"authorization_code"},
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.Client = &oauthkit.DefaultClient{
+					GrantTypes: oauthkit.Arguments{"authorization_code"},
 				}
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
 				storedSession := &DefaultSession{
 					Claims: &jwt.IDTokenClaims{Subject: "peter"},
 				}
-				storedReq := fosite.NewAuthorizeRequest()
+				storedReq := oauthkit.NewAuthorizeRequest()
 				storedReq.Session = storedSession
-				storedReq.GrantedScope = fosite.Arguments{"openid"}
+				storedReq.GrantedScope = oauthkit.Arguments{"openid"}
 				storedReq.Form.Set("nonce", "1111111111111111")
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(storedReq, nil)
 				store.EXPECT().DeleteOpenIDConnectSession(gomock.Any(), "foobar").Return(nil)
 			},
-			check: func(t *testing.T, aresp *fosite.AccessResponse) {
+			check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 				assert.NotEmpty(t, aresp.GetExtra("id_token"))
 				idToken, _ := aresp.GetExtra("id_token").(string)
 				decodedIdToken, err := jwt.Parse(idToken, func(token *jwt.Token) (interface{}, error) {
@@ -150,49 +150,49 @@ func TestExplicit_PopulateTokenEndpointResponse(t *testing.T) {
 		},
 		{
 			description: "should fail because stored request's session is missing subject claim",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
 				storedSession := &DefaultSession{
 					Claims: &jwt.IDTokenClaims{Subject: ""},
 				}
-				storedReq := fosite.NewAuthorizeRequest()
+				storedReq := oauthkit.NewAuthorizeRequest()
 				storedReq.Session = storedSession
-				storedReq.GrantedScope = fosite.Arguments{"openid"}
+				storedReq.GrantedScope = oauthkit.Arguments{"openid"}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(storedReq, nil)
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail because stored request is missing session",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
-				storedReq := fosite.NewAuthorizeRequest()
+				storedReq := oauthkit.NewAuthorizeRequest()
 				storedReq.Session = nil
 				storedReq.GrantScope("openid")
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(storedReq, nil)
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail because storage returns error when deleting openid session",
-			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *fosite.AccessRequest) {
-				req.Client = &fosite.DefaultClient{
-					GrantTypes: fosite.Arguments{"authorization_code"},
+			setup: func(store *internal.MockOpenIDConnectRequestStorage, req *oauthkit.AccessRequest) {
+				req.Client = &oauthkit.DefaultClient{
+					GrantTypes: oauthkit.Arguments{"authorization_code"},
 				}
-				req.GrantTypes = fosite.Arguments{"authorization_code"}
+				req.GrantTypes = oauthkit.Arguments{"authorization_code"}
 				req.Form.Set("code", "foobar")
 				storedSession := &DefaultSession{
 					Claims: &jwt.IDTokenClaims{Subject: "peter"},
 				}
-				storedReq := fosite.NewAuthorizeRequest()
+				storedReq := oauthkit.NewAuthorizeRequest()
 				storedReq.Session = storedSession
-				storedReq.GrantedScope = fosite.Arguments{"openid"}
+				storedReq.GrantedScope = oauthkit.Arguments{"openid"}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), "foobar", req).Return(storedReq, nil)
 				store.EXPECT().DeleteOpenIDConnectSession(gomock.Any(), "foobar").Return(errors.New("delete openid session err"))
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 	} {
 		t.Run(fmt.Sprintf("case=%d/description=%s", k, c.description), func(t *testing.T) {
@@ -206,8 +206,8 @@ func TestExplicit_PopulateTokenEndpointResponse(t *testing.T) {
 				},
 				Headers: &jwt.Headers{},
 			}
-			aresp := fosite.NewAccessResponse()
-			areq := fosite.NewAccessRequest(session)
+			aresp := oauthkit.NewAccessResponse()
+			areq := oauthkit.NewAccessRequest(session)
 
 			var j = &DefaultStrategy{
 				Signer: &jwt.DefaultSigner{
@@ -215,8 +215,8 @@ func TestExplicit_PopulateTokenEndpointResponse(t *testing.T) {
 						return key, nil
 					},
 				},
-				Config: &fosite.Config{
-					MinParameterEntropy: fosite.MinParameterEntropy,
+				Config: &oauthkit.Config{
+					MinParameterEntropy: oauthkit.MinParameterEntropy,
 				},
 			}
 
@@ -225,7 +225,7 @@ func TestExplicit_PopulateTokenEndpointResponse(t *testing.T) {
 				IDTokenHandleHelper: &IDTokenHandleHelper{
 					IDTokenStrategy: j,
 				},
-				Config: &fosite.Config{},
+				Config: &oauthkit.Config{},
 			}
 
 			c.setup(store, areq)

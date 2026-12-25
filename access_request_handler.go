@@ -1,14 +1,14 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite
+package oauthkit
 
 import (
 	"context"
 	"net/http"
 	"strings"
 
-	"github.com/ory/fosite/i18n"
+	"github.com/opensecurity-dev/oauthkit/i18n"
 	"github.com/ory/x/errorsx"
 	"github.com/ory/x/otelx"
 	"go.opentelemetry.io/otel/trace"
@@ -42,7 +42,7 @@ import (
 //     client MUST authenticate with the authorization server as described
 //     in Section 3.2.1.
 func (f *Fosite) NewAccessRequest(ctx context.Context, r *http.Request, session Session) (_ AccessRequester, err error) {
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/ory/fosite").Start(ctx, "Fosite.NewAccessRequest")
+	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/opensecurity-dev/oauthkit").Start(ctx, "Fosite.NewAccessRequest")
 	defer otelx.End(span, &err)
 
 	accessRequest := NewAccessRequest(session)

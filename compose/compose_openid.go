@@ -4,17 +4,17 @@
 package compose
 
 import (
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/handler/rfc8628"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/handler/rfc8628"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 // OpenIDConnectExplicitFactory creates an OpenID Connect explicit ("authorize code flow") grant handler.
 //
 // **Important note:** You must add this handler *after* you have added an OAuth2 authorize code handler!
-func OpenIDConnectExplicitFactory(config fosite.Configurator, storage interface{}, strategy interface{}) interface{} {
+func OpenIDConnectExplicitFactory(config oauthkit.Configurator, storage interface{}, strategy interface{}) interface{} {
 	return &openid.OpenIDConnectExplicitHandler{
 		OpenIDConnectRequestStorage: storage.(openid.OpenIDConnectRequestStorage),
 		IDTokenHandleHelper: &openid.IDTokenHandleHelper{
@@ -28,7 +28,7 @@ func OpenIDConnectExplicitFactory(config fosite.Configurator, storage interface{
 // OpenIDConnectRefreshFactory creates a handler for refreshing openid connect tokens.
 //
 // **Important note:** You must add this handler *after* you have added an OAuth2 authorize code handler!
-func OpenIDConnectRefreshFactory(config fosite.Configurator, _ interface{}, strategy interface{}) interface{} {
+func OpenIDConnectRefreshFactory(config oauthkit.Configurator, _ interface{}, strategy interface{}) interface{} {
 	return &openid.OpenIDConnectRefreshHandler{
 		IDTokenHandleHelper: &openid.IDTokenHandleHelper{
 			IDTokenStrategy: strategy.(openid.OpenIDConnectTokenStrategy),
@@ -40,7 +40,7 @@ func OpenIDConnectRefreshFactory(config fosite.Configurator, _ interface{}, stra
 // OpenIDConnectImplicitFactory creates an OpenID Connect implicit ("implicit flow") grant handler.
 //
 // **Important note:** You must add this handler *after* you have added an OAuth2 authorize code handler!
-func OpenIDConnectImplicitFactory(config fosite.Configurator, storage interface{}, strategy interface{}) interface{} {
+func OpenIDConnectImplicitFactory(config oauthkit.Configurator, storage interface{}, strategy interface{}) interface{} {
 	return &openid.OpenIDConnectImplicitHandler{
 		AuthorizeImplicitGrantTypeHandler: &oauth2.AuthorizeImplicitGrantTypeHandler{
 			AccessTokenStrategy: strategy.(oauth2.AccessTokenStrategy),
@@ -58,7 +58,7 @@ func OpenIDConnectImplicitFactory(config fosite.Configurator, storage interface{
 // OpenIDConnectHybridFactory creates an OpenID Connect hybrid grant handler.
 //
 // **Important note:** You must add this handler *after* you have added an OAuth2 authorize code handler!
-func OpenIDConnectHybridFactory(config fosite.Configurator, storage interface{}, strategy interface{}) interface{} {
+func OpenIDConnectHybridFactory(config oauthkit.Configurator, storage interface{}, strategy interface{}) interface{} {
 	return &openid.OpenIDConnectHybridHandler{
 		AuthorizeExplicitGrantHandler: &oauth2.AuthorizeExplicitGrantHandler{
 			AccessTokenStrategy:   strategy.(oauth2.AccessTokenStrategy),
@@ -84,7 +84,7 @@ func OpenIDConnectHybridFactory(config fosite.Configurator, storage interface{},
 // OpenIDConnectDeviceFactory creates an OpenID Connect device ("device code flow") grant handler.
 //
 // **Important note:** You must add this handler *after* you have added an OAuth2 device authorization handler!
-func OpenIDConnectDeviceFactory(config fosite.Configurator, storage interface{}, strategy interface{}) interface{} {
+func OpenIDConnectDeviceFactory(config oauthkit.Configurator, storage interface{}, strategy interface{}) interface{} {
 	return &openid.OpenIDConnectDeviceHandler{
 		OpenIDConnectRequestStorage: storage.(openid.OpenIDConnectRequestStorage),
 		IDTokenHandleHelper: &openid.IDTokenHandleHelper{

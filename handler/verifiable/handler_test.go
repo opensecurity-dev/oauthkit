@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 type mockNonceManager struct{ t *testing.T }
@@ -38,7 +38,7 @@ func TestHandler(t *testing.T) {
 		defer ctrl.Finish()
 
 		req := internal.NewMockAccessRequester(ctrl)
-		req.EXPECT().GetGrantedScopes().Return(fosite.Arguments{"openid", draftScope}).AnyTimes()
+		req.EXPECT().GetGrantedScopes().Return(oauthkit.Arguments{"openid", draftScope}).AnyTimes()
 
 		resp := internal.NewMockAccessResponder(ctrl)
 		resp.EXPECT().GetAccessToken().Return("fake access token")
@@ -56,18 +56,18 @@ func TestHandler(t *testing.T) {
 		defer ctrl.Finish()
 
 		req := internal.NewMockAccessRequester(ctrl)
-		req.EXPECT().GetGrantedScopes().Return(fosite.Arguments{"openid"}).AnyTimes()
+		req.EXPECT().GetGrantedScopes().Return(oauthkit.Arguments{"openid"}).AnyTimes()
 
 		resp := internal.NewMockAccessResponder(ctrl)
 
-		assert.ErrorIs(t, handler.HandleTokenEndpointRequest(ctx, req), fosite.ErrUnknownRequest)
-		assert.ErrorIs(t, handler.PopulateTokenEndpointResponse(ctx, req, resp), fosite.ErrUnknownRequest)
+		assert.ErrorIs(t, handler.HandleTokenEndpointRequest(ctx, req), oauthkit.ErrUnknownRequest)
+		assert.ErrorIs(t, handler.PopulateTokenEndpointResponse(ctx, req, resp), oauthkit.ErrUnknownRequest)
 	})
 }
 
 func newHandler(t *testing.T) *Handler {
 	return &Handler{
-		Config:       new(fosite.Config),
+		Config:       new(oauthkit.Config),
 		NonceManager: &mockNonceManager{t: t},
 	}
 }

@@ -10,23 +10,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/stretchr/testify/assert"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/storage"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/storage"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 func makeOpenIDConnectImplicitHandler(minParameterEntropy int) OpenIDConnectImplicitHandler {
-	config := &fosite.Config{
+	config := &oauthkit.Config{
 		MinParameterEntropy: minParameterEntropy,
 		AccessTokenLifespan: time.Hour,
-		ScopeStrategy:       fosite.HierarchicScopeStrategy,
+		ScopeStrategy:       oauthkit.HierarchicScopeStrategy,
 	}
 
 	var idStrategy = &DefaultStrategy{
@@ -65,12 +65,12 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 
-	aresp := fosite.NewAuthorizeResponse()
-	areq := fosite.NewAuthorizeRequest()
+	aresp := oauthkit.NewAuthorizeResponse()
+	areq := oauthkit.NewAuthorizeRequest()
 	areq.Form = url.Values{
 		"redirect_uri": {"https://foobar.com"},
 	}
-	areq.Session = new(fosite.DefaultSession)
+	areq.Session = new(oauthkit.DefaultSession)
 
 	for k, c := range []struct {
 		description string
@@ -81,74 +81,74 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 		{
 			description: "should not do anything because request requirements are not met",
 			setup: func() OpenIDConnectImplicitHandler {
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 		},
 		{
 			description: "should not do anything because request requirements are not met",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{"id_token"}
+				areq.ResponseTypes = oauthkit.Arguments{"id_token"}
 				areq.State = "foostate"
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 		},
 		{
 			description: "should not do anything because request requirements are not met",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{"token", "id_token"}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				areq.ResponseTypes = oauthkit.Arguments{"token", "id_token"}
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 		},
 		{
 			description: "should not do anything because request requirements are not met",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{}
-				areq.GrantedScope = fosite.Arguments{"openid"}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				areq.ResponseTypes = oauthkit.Arguments{}
+				areq.GrantedScope = oauthkit.Arguments{"openid"}
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 		},
 		{
 			description: "should not do anything because request requirements are not met",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{"token", "id_token"}
-				areq.RequestedScope = fosite.Arguments{"openid"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes:    fosite.Arguments{},
-					ResponseTypes: fosite.Arguments{},
+				areq.ResponseTypes = oauthkit.Arguments{"token", "id_token"}
+				areq.RequestedScope = oauthkit.Arguments{"openid"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes:    oauthkit.Arguments{},
+					ResponseTypes: oauthkit.Arguments{},
 					Scopes:        []string{"openid", "fosite"},
 				}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
-			expectErr: fosite.ErrInvalidGrant,
+			expectErr: oauthkit.ErrInvalidGrant,
 		},
 		// Disabled because this is already handled at the authorize_request_handler
 		//{
 		//	description: "should not do anything because request requirements are not met",
 		//	setup: func() OpenIDConnectImplicitHandler {
-		//		areq.ResponseTypes = fosite.Arguments{"token", "id_token"}
-		//		areq.RequestedScope = fosite.Arguments{"openid"}
-		//		areq.Client = &fosite.DefaultClient{
-		//			GrantTypes:    fosite.Arguments{"implicit"},
-		//			ResponseTypes: fosite.Arguments{},
+		//		areq.ResponseTypes = oauthkit.Arguments{"token", "id_token"}
+		//		areq.RequestedScope = oauthkit.Arguments{"openid"}
+		//		areq.Client = &oauthkit.DefaultClient{
+		//			GrantTypes:    oauthkit.Arguments{"implicit"},
+		//			ResponseTypes: oauthkit.Arguments{},
 		//			RequestedScope:        []string{"openid", "fosite"},
 		//		}
-		//		return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+		//		return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 		//	},
-		//	expectErr: fosite.ErrInvalidGrant,
+		//	expectErr: oauthkit.ErrInvalidGrant,
 		//},
 		{
 			description: "should not do anything because request requirements are not met",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{"id_token"}
-				areq.RequestedScope = fosite.Arguments{"openid"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes: fosite.Arguments{"implicit"},
-					//ResponseTypes: fosite.Arguments{"token", "id_token"},
+				areq.ResponseTypes = oauthkit.Arguments{"id_token"}
+				areq.RequestedScope = oauthkit.Arguments{"openid"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes: oauthkit.Arguments{"implicit"},
+					//ResponseTypes: oauthkit.Arguments{"token", "id_token"},
 					Scopes: []string{"openid", "fosite"},
 				}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
-			expectErr: fosite.ErrInvalidRequest,
+			expectErr: oauthkit.ErrInvalidRequest,
 		},
 		{
 			description: "should not do anything because request requirements are not met",
@@ -157,16 +157,16 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 					"nonce":        {"short"},
 					"redirect_uri": {"https://foobar.com"},
 				}
-				areq.ResponseTypes = fosite.Arguments{"id_token"}
-				areq.RequestedScope = fosite.Arguments{"openid"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes:    fosite.Arguments{"implicit"},
-					ResponseTypes: fosite.Arguments{"token", "id_token"},
+				areq.ResponseTypes = oauthkit.Arguments{"id_token"}
+				areq.RequestedScope = oauthkit.Arguments{"openid"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes:    oauthkit.Arguments{"implicit"},
+					ResponseTypes: oauthkit.Arguments{"token", "id_token"},
 					Scopes:        []string{"openid", "fosite"},
 				}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
-			expectErr: fosite.ErrInsufficientEntropy,
+			expectErr: oauthkit.ErrInsufficientEntropy,
 		},
 		{
 			description: "should fail because session not set",
@@ -175,14 +175,14 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 					"nonce":        {"long-enough"},
 					"redirect_uri": {"https://foobar.com"},
 				}
-				areq.ResponseTypes = fosite.Arguments{"id_token"}
-				areq.RequestedScope = fosite.Arguments{"openid"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes:    fosite.Arguments{"implicit"},
-					ResponseTypes: fosite.Arguments{"token", "id_token"},
+				areq.ResponseTypes = oauthkit.Arguments{"id_token"}
+				areq.RequestedScope = oauthkit.Arguments{"openid"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes:    oauthkit.Arguments{"implicit"},
+					ResponseTypes: oauthkit.Arguments{"token", "id_token"},
 					Scopes:        []string{"openid", "fosite"},
 				}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 			expectErr: ErrInvalidSession,
 		},
@@ -197,14 +197,14 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 					Subject: "peter",
 				}
 				areq.Form.Add("nonce", "some-random-foo-nonce-wow")
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 		},
 		{
 			description: "should pass",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{"id_token"}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				areq.ResponseTypes = oauthkit.Arguments{"id_token"}
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 			check: func() {
 				assert.NotEmpty(t, aresp.GetParameters().Get("state"))
@@ -219,7 +219,7 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 		{
 			description: "should pass with nondefault id token lifespan",
 			setup: func() OpenIDConnectImplicitHandler {
-				aresp = fosite.NewAuthorizeResponse()
+				aresp = oauthkit.NewAuthorizeResponse()
 				areq.Session = &DefaultSession{
 					Claims: &jwt.IDTokenClaims{
 						Subject: "peter",
@@ -227,16 +227,16 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 					Headers: &jwt.Headers{},
 					Subject: "peter",
 				}
-				areq.ResponseTypes = fosite.Arguments{"id_token"}
-				areq.Client = &fosite.DefaultClientWithCustomTokenLifespans{
-					DefaultClient: &fosite.DefaultClient{
-						GrantTypes:    fosite.Arguments{"implicit"},
-						ResponseTypes: fosite.Arguments{"token", "id_token"},
+				areq.ResponseTypes = oauthkit.Arguments{"id_token"}
+				areq.Client = &oauthkit.DefaultClientWithCustomTokenLifespans{
+					DefaultClient: &oauthkit.DefaultClient{
+						GrantTypes:    oauthkit.Arguments{"implicit"},
+						ResponseTypes: oauthkit.Arguments{"token", "id_token"},
 						Scopes:        []string{"openid", "fosite"},
 					},
 				}
-				areq.Client.(*fosite.DefaultClientWithCustomTokenLifespans).SetTokenLifespans(&internal.TestLifespans)
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				areq.Client.(*oauthkit.DefaultClientWithCustomTokenLifespans).SetTokenLifespans(&internal.TestLifespans)
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 			check: func() {
 				idToken := aresp.GetParameters().Get("id_token")
@@ -250,9 +250,9 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 		{
 			description: "should pass",
 			setup: func() OpenIDConnectImplicitHandler {
-				aresp = fosite.NewAuthorizeResponse()
-				areq.ResponseTypes = fosite.Arguments{"token", "id_token"}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				aresp = oauthkit.NewAuthorizeResponse()
+				areq.ResponseTypes = oauthkit.Arguments{"token", "id_token"}
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 			check: func() {
 				assert.NotEmpty(t, aresp.GetParameters().Get("state"))
@@ -262,21 +262,21 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 				internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.ImplicitGrantIDTokenLifespan).UTC(), *internal.ExtractJwtExpClaim(t, idToken), time.Minute)
 
 				assert.NotEmpty(t, aresp.GetParameters().Get("access_token"))
-				internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.ImplicitGrantAccessTokenLifespan).UTC(), areq.Session.GetExpiresAt(fosite.AccessToken), time.Minute)
+				internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.ImplicitGrantAccessTokenLifespan).UTC(), areq.Session.GetExpiresAt(oauthkit.AccessToken), time.Minute)
 			},
 		},
 		{
 			description: "should pass",
 			setup: func() OpenIDConnectImplicitHandler {
-				areq.ResponseTypes = fosite.Arguments{"id_token", "token"}
-				areq.RequestedScope = fosite.Arguments{"fosite", "openid"}
-				return makeOpenIDConnectImplicitHandler(fosite.MinParameterEntropy)
+				areq.ResponseTypes = oauthkit.Arguments{"id_token", "token"}
+				areq.RequestedScope = oauthkit.Arguments{"fosite", "openid"}
+				return makeOpenIDConnectImplicitHandler(oauthkit.MinParameterEntropy)
 			},
 			check: func() {
 				assert.NotEmpty(t, aresp.GetParameters().Get("id_token"))
 				assert.NotEmpty(t, aresp.GetParameters().Get("state"))
 				assert.NotEmpty(t, aresp.GetParameters().Get("access_token"))
-				assert.Equal(t, fosite.ResponseModeFragment, areq.GetResponseMode())
+				assert.Equal(t, oauthkit.ResponseModeFragment, areq.GetResponseMode())
 			},
 		},
 		{
@@ -297,7 +297,7 @@ func TestImplicit_HandleAuthorizeEndpointRequest(t *testing.T) {
 				areq.Form.Del("redirect_uri")
 				return makeOpenIDConnectImplicitHandler(4)
 			},
-			expectErr: fosite.ErrInvalidRequest,
+			expectErr: oauthkit.ErrInvalidRequest,
 		},
 	} {
 		t.Run(fmt.Sprintf("case=%d", k), func(t *testing.T) {

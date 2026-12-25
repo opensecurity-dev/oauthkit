@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/internal/gen"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goauth "golang.org/x/oauth2"
@@ -23,9 +23,9 @@ func TestDeviceFlow(t *testing.T) {
 }
 
 func runDeviceFlowTest(t *testing.T) {
-	session := &fosite.DefaultSession{}
+	session := &oauthkit.DefaultSession{}
 
-	fc := &fosite.Config{
+	fc := &oauthkit.Config{
 		DeviceVerificationURL: "https://example.com/",
 		RefreshTokenLifespan:  -1,
 		GlobalSecret:          []byte("some-secret-thats-random-some-secret-thats-random-"),
@@ -52,21 +52,21 @@ func runDeviceFlowTest(t *testing.T) {
 		{
 			description: "should fail with invalid_grant",
 			setup: func() {
-				fositeStore.Clients["device-client"].(*fosite.DefaultClient).GrantTypes = []string{"authorization_code"}
+				fositeStore.Clients["device-client"].(*oauthkit.DefaultClient).GrantTypes = []string{"authorization_code"}
 			},
 			err: true,
 			check: func(t *testing.T, token *goauth.DeviceAuthResponse, err error) {
 				assert.ErrorContains(t, err, "invalid_grant")
 			},
 			cleanUp: func() {
-				fositeStore.Clients["device-client"].(*fosite.DefaultClient).GrantTypes = []string{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"}
+				fositeStore.Clients["device-client"].(*oauthkit.DefaultClient).GrantTypes = []string{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"}
 			},
 		},
 		{
 			description: "should fail with invalid_scope",
 			setup: func() {
 				oauthClient.Scopes = []string{"openid"}
-				fositeStore.Clients["device-client"].(*fosite.DefaultClient).Scopes = []string{"profile"}
+				fositeStore.Clients["device-client"].(*oauthkit.DefaultClient).Scopes = []string{"profile"}
 			},
 			err: true,
 			check: func(t *testing.T, token *goauth.DeviceAuthResponse, err error) {
@@ -74,7 +74,7 @@ func runDeviceFlowTest(t *testing.T) {
 			},
 			cleanUp: func() {
 				oauthClient.Scopes = []string{}
-				fositeStore.Clients["device-client"].(*fosite.DefaultClient).Scopes = []string{"fosite", "offline", "openid"}
+				fositeStore.Clients["device-client"].(*oauthkit.DefaultClient).Scopes = []string{"fosite", "offline", "openid"}
 			},
 		},
 		{
@@ -125,7 +125,7 @@ func runDeviceFlowTest(t *testing.T) {
 func runDeviceFlowAccessTokenTest(t *testing.T) {
 	session := newIDSession(&jwt.IDTokenClaims{Subject: "peter"})
 
-	fc := &fosite.Config{
+	fc := &oauthkit.Config{
 		DeviceVerificationURL:          "https://example.com/",
 		RefreshTokenLifespan:           -1,
 		GlobalSecret:                   []byte("some-secret-thats-random-some-secret-thats-random-"),
@@ -153,7 +153,7 @@ func runDeviceFlowAccessTokenTest(t *testing.T) {
 	fositeStore.CreateOpenIDConnectSession(context.TODO(), deviceCodeSignature, req)
 
 	d := fositeStore.DeviceAuths[deviceCodeSignature]
-	d.SetUserCodeState(fosite.UserCodeAccepted)
+	d.SetUserCodeState(oauthkit.UserCodeAccepted)
 	fositeStore.DeviceAuths[deviceCodeSignature] = d
 
 	for k, c := range []struct {
@@ -175,14 +175,14 @@ func runDeviceFlowAccessTokenTest(t *testing.T) {
 		{
 			description: "should fail with unauthorized client",
 			setup: func() {
-				fositeStore.Clients["device-client"].(*fosite.DefaultClient).GrantTypes = []string{"authorization_code"}
+				fositeStore.Clients["device-client"].(*oauthkit.DefaultClient).GrantTypes = []string{"authorization_code"}
 			},
 			params: []goauth.AuthCodeOption{},
 			check: func(t *testing.T, token *goauth.Token, err error) {
 				assert.ErrorContains(t, err, "unauthorized_client")
 			},
 			cleanUp: func() {
-				fositeStore.Clients["device-client"].(*fosite.DefaultClient).GrantTypes = []string{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"}
+				fositeStore.Clients["device-client"].(*oauthkit.DefaultClient).GrantTypes = []string{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"}
 			},
 		},
 		{

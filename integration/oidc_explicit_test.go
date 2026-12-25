@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 func newIDSession(j *jwt.IDTokenClaims) *defaultSession {
@@ -35,7 +35,7 @@ func newIDSession(j *jwt.IDTokenClaims) *defaultSession {
 }
 
 func TestOpenIDConnectExplicitFlow(t *testing.T) {
-	f := compose.ComposeAllEnabled(&fosite.Config{
+	f := compose.ComposeAllEnabled(&oauthkit.Config{
 		GlobalSecret: []byte("some-secret-thats-random-some-secret-thats-random-")}, fositeStore, gen.MustRSAKey())
 
 	for k, c := range []struct {
@@ -177,7 +177,7 @@ func TestOpenIDConnectExplicitFlow(t *testing.T) {
 
 			oauthClient := newOAuth2Client(ts)
 
-			fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs = []string{ts.URL + "/callback"}
+			fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs = []string{ts.URL + "/callback"}
 
 			resp, err := http.Get(c.setup(oauthClient))
 			require.NoError(t, err)

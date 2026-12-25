@@ -4,7 +4,7 @@
 //go:build tools
 // +build tools
 
-package fosite
+package oauthkit
 
 import (
 	_ "github.com/mattn/goveralls"

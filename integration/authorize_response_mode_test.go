@@ -12,21 +12,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/stretchr/testify/assert"
 
 	"github.com/pkg/errors"
 
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 
 	"github.com/stretchr/testify/require"
 	goauth "golang.org/x/oauth2"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
 )
 
 func TestAuthorizeResponseModes(t *testing.T) {
@@ -38,7 +38,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			Headers: &jwt.Headers{},
 		},
 	}
-	f := compose.ComposeAllEnabled(&fosite.Config{
+	f := compose.ComposeAllEnabled(&oauthkit.Config{
 		UseLegacyErrorFormat: true,
 		GlobalSecret:         []byte("some-secret-thats-random-some-secret-thats-random-"),
 	}, fositeStore, gen.MustRSAKey())
@@ -46,11 +46,11 @@ func TestAuthorizeResponseModes(t *testing.T) {
 	defer ts.Close()
 
 	oauthClient := newOAuth2Client(ts)
-	defaultClient := fositeStore.Clients["my-client"].(*fosite.DefaultClient)
+	defaultClient := fositeStore.Clients["my-client"].(*oauthkit.DefaultClient)
 	defaultClient.RedirectURIs[0] = ts.URL + "/callback"
-	responseModeClient := &fosite.DefaultResponseModeClient{
+	responseModeClient := &oauthkit.DefaultResponseModeClient{
 		DefaultClient: defaultClient,
-		ResponseModes: []fosite.ResponseModeType{},
+		ResponseModes: []oauthkit.ResponseModeType{},
 	}
 	fositeStore.Clients["response-mode-client"] = responseModeClient
 	oauthClient.ClientID = "response-mode-client"
@@ -70,7 +70,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeQuery}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeQuery}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				assert.NotEmpty(t, err["ErrorField"])
@@ -85,7 +85,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeFormPost}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeFormPost}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				assert.EqualValues(t, state, stateFromServer)
@@ -102,7 +102,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeQuery}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeQuery}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				assert.NotEmpty(t, err["ErrorField"])
@@ -117,11 +117,11 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeQuery}
-				f.(*fosite.Fosite).Config.(*fosite.Config).UseLegacyErrorFormat = false
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeQuery}
+				f.(*oauthkit.Fosite).Config.(*oauthkit.Config).UseLegacyErrorFormat = false
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
-				f.(*fosite.Fosite).Config.(*fosite.Config).UseLegacyErrorFormat = true // reset
+				f.(*oauthkit.Fosite).Config.(*oauthkit.Config).UseLegacyErrorFormat = true // reset
 				assert.NotEmpty(t, err["ErrorField"])
 				assert.Contains(t, err["DescriptionField"], "The client is not allowed to request response_mode 'form_post'.")
 				assert.Empty(t, err["HintField"])
@@ -133,7 +133,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			responseMode: "fragment",
 			setup: func() {
 				state = "12345678901234567890"
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeFragment}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeFragment}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				assert.EqualValues(t, state, stateFromServer)
@@ -146,7 +146,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			responseMode: "form_post",
 			setup: func() {
 				state = "12345678901234567890"
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeFormPost}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeFormPost}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				assert.EqualValues(t, state, stateFromServer)
@@ -160,7 +160,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeQuery}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeQuery}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				//assert.EqualValues(t, state, stateFromServer)
@@ -176,11 +176,11 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeQuery}
-				f.(*fosite.Fosite).Config.(*fosite.Config).UseLegacyErrorFormat = false
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeQuery}
+				f.(*oauthkit.Fosite).Config.(*oauthkit.Config).UseLegacyErrorFormat = false
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
-				f.(*fosite.Fosite).Config.(*fosite.Config).UseLegacyErrorFormat = true // reset
+				f.(*oauthkit.Fosite).Config.(*oauthkit.Config).UseLegacyErrorFormat = true // reset
 
 				//assert.EqualValues(t, state, stateFromServer)
 				assert.NotEmpty(t, err["ErrorField"])
@@ -196,7 +196,7 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			setup: func() {
 				state = "12345678901234567890"
 				oauthClient.Scopes = []string{"openid"}
-				responseModeClient.ResponseModes = []fosite.ResponseModeType{fosite.ResponseModeFormPost}
+				responseModeClient.ResponseModes = []oauthkit.ResponseModeType{oauthkit.ResponseModeFormPost}
 			},
 			check: func(t *testing.T, stateFromServer string, code string, token goauth.Token, iDToken string, err map[string]string) {
 				assert.EqualValues(t, state, stateFromServer)
@@ -230,19 +230,19 @@ func TestAuthorizeResponseModes(t *testing.T) {
 			)
 
 			resp, err := client.Get(authURL)
-			if fosite.ResponseModeType(c.responseMode) == fosite.ResponseModeFragment {
+			if oauthkit.ResponseModeType(c.responseMode) == oauthkit.ResponseModeFragment {
 				// fragment
 				require.EqualError(t, errors.Unwrap(err), redirErr.Error())
 				fragment, err := url.ParseQuery(callbackURL.Fragment)
 				require.NoError(t, err)
 				code, state, iDToken, token, errResp = getParameters(t, fragment)
-			} else if fosite.ResponseModeType(c.responseMode) == fosite.ResponseModeQuery {
+			} else if oauthkit.ResponseModeType(c.responseMode) == oauthkit.ResponseModeQuery {
 				// query
 				require.EqualError(t, errors.Unwrap(err), redirErr.Error())
 				query, err := url.ParseQuery(callbackURL.RawQuery)
 				require.NoError(t, err)
 				code, state, iDToken, token, errResp = getParameters(t, query)
-			} else if fosite.ResponseModeType(c.responseMode) == fosite.ResponseModeFormPost {
+			} else if oauthkit.ResponseModeType(c.responseMode) == oauthkit.ResponseModeFormPost {
 				// form_post
 				require.NoError(t, err)
 				code, state, iDToken, token, _, errResp, err = internal.ParseFormPostResponse(fositeStore.Clients["response-mode-client"].GetRedirectURIs()[0], resp.Body)

@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite
+package oauthkit
 
 import (
 	"testing"
@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"golang.org/x/text/language"
 
-	"github.com/ory/fosite/i18n"
+	"github.com/opensecurity-dev/oauthkit/i18n"
 )
 
 func TestRFC6749Error(t *testing.T) {

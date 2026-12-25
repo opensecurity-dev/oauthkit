@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ory/fosite/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
 
 	"github.com/go-jose/go-jose/v3"
 	"github.com/go-jose/go-jose/v3/jwt"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 	"github.com/ory/x/errorsx"
 )
 
@@ -24,36 +24,36 @@ type Handler struct {
 	Storage RFC7523KeyStorage
 
 	Config interface {
-		fosite.AccessTokenLifespanProvider
-		fosite.TokenURLProvider
-		fosite.GrantTypeJWTBearerCanSkipClientAuthProvider
-		fosite.GrantTypeJWTBearerIDOptionalProvider
-		fosite.GrantTypeJWTBearerIssuedDateOptionalProvider
-		fosite.GetJWTMaxDurationProvider
-		fosite.AudienceStrategyProvider
-		fosite.ScopeStrategyProvider
+		oauthkit.AccessTokenLifespanProvider
+		oauthkit.TokenURLProvider
+		oauthkit.GrantTypeJWTBearerCanSkipClientAuthProvider
+		oauthkit.GrantTypeJWTBearerIDOptionalProvider
+		oauthkit.GrantTypeJWTBearerIssuedDateOptionalProvider
+		oauthkit.GetJWTMaxDurationProvider
+		oauthkit.AudienceStrategyProvider
+		oauthkit.ScopeStrategyProvider
 	}
 
 	*oauth2.HandleHelper
 }
 
-var _ fosite.TokenEndpointHandler = (*Handler)(nil)
+var _ oauthkit.TokenEndpointHandler = (*Handler)(nil)
 
 // HandleTokenEndpointRequest implements https://tools.ietf.org/html/rfc6749#section-4.1.3 (everything) and
 // https://tools.ietf.org/html/rfc7523#section-2.1 (everything)
-func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request fosite.AccessRequester) error {
+func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request oauthkit.AccessRequester) error {
 	if err := c.CheckRequest(ctx, request); err != nil {
 		return err
 	}
 
 	assertion := request.GetRequestForm().Get("assertion")
 	if assertion == "" {
-		return errorsx.WithStack(fosite.ErrInvalidRequest.WithHintf("The assertion request parameter must be set when using grant_type of '%s'.", grantTypeJWTBearer))
+		return errorsx.WithStack(oauthkit.ErrInvalidRequest.WithHintf("The assertion request parameter must be set when using grant_type of '%s'.", grantTypeJWTBearer))
 	}
 
 	token, err := jwt.ParseSigned(assertion)
 	if err != nil {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("Unable to parse JSON Web Token passed in \"assertion\" request parameter.").
 			WithWrap(err).WithDebug(err.Error()),
 		)
@@ -71,7 +71,7 @@ func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request fosite
 
 	claims := jwt.Claims{}
 	if err := token.Claims(key, &claims); err != nil {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("Unable to verify the integrity of the 'assertion' value.").
 			WithWrap(err).WithDebug(err.Error()),
 		)
@@ -83,18 +83,18 @@ func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request fosite
 
 	scopes, err := c.Storage.GetPublicKeyScopes(ctx, claims.Issuer, claims.Subject, key.KeyID)
 	if err != nil {
-		return errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+		return errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 	}
 
 	for _, scope := range request.GetRequestedScopes() {
 		if !c.Config.GetScopeStrategy(ctx)(scopes, scope) {
-			return errorsx.WithStack(fosite.ErrInvalidScope.WithHintf("The public key registered for issuer \"%s\" and subject \"%s\" is not allowed to request scope \"%s\".", claims.Issuer, claims.Subject, scope))
+			return errorsx.WithStack(oauthkit.ErrInvalidScope.WithHintf("The public key registered for issuer \"%s\" and subject \"%s\" is not allowed to request scope \"%s\".", claims.Issuer, claims.Subject, scope))
 		}
 	}
 
 	if claims.ID != "" {
 		if err := c.Storage.MarkJWTUsedForTime(ctx, claims.ID, claims.Expiry.Time()); err != nil {
-			return errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+			return errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 		}
 	}
 
@@ -111,36 +111,36 @@ func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request fosite
 		return err
 	}
 
-	atLifespan := fosite.GetEffectiveLifespan(request.GetClient(), fosite.GrantTypeJWTBearer, fosite.AccessToken, c.HandleHelper.Config.GetAccessTokenLifespan(ctx))
-	session.SetExpiresAt(fosite.AccessToken, time.Now().UTC().Add(atLifespan).Round(time.Second))
+	atLifespan := oauthkit.GetEffectiveLifespan(request.GetClient(), oauthkit.GrantTypeJWTBearer, oauthkit.AccessToken, c.HandleHelper.Config.GetAccessTokenLifespan(ctx))
+	session.SetExpiresAt(oauthkit.AccessToken, time.Now().UTC().Add(atLifespan).Round(time.Second))
 	session.SetSubject(claims.Subject)
 
 	return nil
 }
 
-func (c *Handler) PopulateTokenEndpointResponse(ctx context.Context, request fosite.AccessRequester, response fosite.AccessResponder) error {
+func (c *Handler) PopulateTokenEndpointResponse(ctx context.Context, request oauthkit.AccessRequester, response oauthkit.AccessResponder) error {
 	if err := c.CheckRequest(ctx, request); err != nil {
 		return err
 	}
 
-	atLifespan := fosite.GetEffectiveLifespan(request.GetClient(), fosite.GrantTypeJWTBearer, fosite.AccessToken, c.Config.GetAccessTokenLifespan(ctx))
+	atLifespan := oauthkit.GetEffectiveLifespan(request.GetClient(), oauthkit.GrantTypeJWTBearer, oauthkit.AccessToken, c.Config.GetAccessTokenLifespan(ctx))
 	_, err := c.IssueAccessToken(ctx, atLifespan, request, response)
 	return err
 }
 
-func (c *Handler) CanSkipClientAuth(ctx context.Context, requester fosite.AccessRequester) bool {
+func (c *Handler) CanSkipClientAuth(ctx context.Context, requester oauthkit.AccessRequester) bool {
 	return c.Config.GetGrantTypeJWTBearerCanSkipClientAuth(ctx)
 }
 
-func (c *Handler) CanHandleTokenEndpointRequest(ctx context.Context, requester fosite.AccessRequester) bool {
+func (c *Handler) CanHandleTokenEndpointRequest(ctx context.Context, requester oauthkit.AccessRequester) bool {
 	// grant_type REQUIRED.
 	// Value MUST be set to "urn:ietf:params:oauth:grant-type:jwt-bearer"
 	return requester.GetGrantTypes().ExactOne(grantTypeJWTBearer)
 }
 
-func (c *Handler) CheckRequest(ctx context.Context, request fosite.AccessRequester) error {
+func (c *Handler) CheckRequest(ctx context.Context, request oauthkit.AccessRequester) error {
 	if !c.CanHandleTokenEndpointRequest(ctx, request) {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	// Client Authentication is optional:
@@ -152,7 +152,7 @@ func (c *Handler) CheckRequest(ctx context.Context, request fosite.AccessRequest
 
 	// if client is authenticated, check grant types
 	if !c.CanSkipClientAuth(ctx, request) && !request.GetClient().GetGrantTypes().Has(grantTypeJWTBearer) {
-		return errorsx.WithStack(fosite.ErrUnauthorizedClient.WithHintf("The OAuth 2.0 Client is not allowed to use authorization grant \"%s\".", grantTypeJWTBearer))
+		return errorsx.WithStack(oauthkit.ErrUnauthorizedClient.WithHintf("The OAuth 2.0 Client is not allowed to use authorization grant \"%s\".", grantTypeJWTBearer))
 	}
 
 	return nil
@@ -161,18 +161,18 @@ func (c *Handler) CheckRequest(ctx context.Context, request fosite.AccessRequest
 func (c *Handler) validateTokenPreRequisites(token *jwt.JSONWebToken) error {
 	unverifiedClaims := jwt.Claims{}
 	if err := token.UnsafeClaimsWithoutVerification(&unverifiedClaims); err != nil {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("Looks like there are no claims in JWT in \"assertion\" request parameter.").
 			WithWrap(err).WithDebug(err.Error()),
 		)
 	}
 	if unverifiedClaims.Issuer == "" {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter MUST contain an \"iss\" (issuer) claim."),
 		)
 	}
 	if unverifiedClaims.Subject == "" {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter MUST contain a \"sub\" (subject) claim."),
 		)
 	}
@@ -183,7 +183,7 @@ func (c *Handler) validateTokenPreRequisites(token *jwt.JSONWebToken) error {
 func (c *Handler) findPublicKeyForToken(ctx context.Context, token *jwt.JSONWebToken) (*jose.JSONWebKey, error) {
 	unverifiedClaims := jwt.Claims{}
 	if err := token.UnsafeClaimsWithoutVerification(&unverifiedClaims); err != nil {
-		return nil, errorsx.WithStack(fosite.ErrInvalidRequest.WithWrap(err).WithDebug(err.Error()))
+		return nil, errorsx.WithStack(oauthkit.ErrInvalidRequest.WithWrap(err).WithDebug(err.Error()))
 	}
 
 	var keyID string
@@ -194,7 +194,7 @@ func (c *Handler) findPublicKeyForToken(ctx context.Context, token *jwt.JSONWebT
 		}
 	}
 
-	keyNotFoundErr := fosite.ErrInvalidGrant.WithHintf(
+	keyNotFoundErr := oauthkit.ErrInvalidGrant.WithHintf(
 		"No public JWK was registered for issuer \"%s\" and subject \"%s\", and public key is required to check signature of JWT in \"assertion\" request parameter.",
 		unverifiedClaims.Issuer,
 		unverifiedClaims.Subject,
@@ -225,32 +225,32 @@ func (c *Handler) findPublicKeyForToken(ctx context.Context, token *jwt.JSONWebT
 
 func (c *Handler) validateTokenClaims(ctx context.Context, claims jwt.Claims, key *jose.JSONWebKey) error {
 	if len(claims.Audience) == 0 {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter MUST contain an \"aud\" (audience) claim."),
 		)
 	}
 
 	if !audienceMatchesTokenURLs(claims, c.Config.GetTokenURLs(ctx)) {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHintf(
 				`The JWT in "assertion" request parameter MUST contain an "aud" (audience) claim containing a value "%s" that identifies the authorization server as an intended audience.`,
 				strings.Join(c.Config.GetTokenURLs(ctx), `" or "`)))
 	}
 
 	if claims.Expiry == nil {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter MUST contain an \"exp\" (expiration time) claim."),
 		)
 	}
 
 	if claims.Expiry.Time().Before(time.Now()) {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter expired."),
 		)
 	}
 
 	if claims.NotBefore != nil && !claims.NotBefore.Time().Before(time.Now()) {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHintf(
 				"The JWT in \"assertion\" request parameter contains an \"nbf\" (not before) claim, that identifies the time '%s' before which the token MUST NOT be accepted.",
 				claims.NotBefore.Time().Format(time.RFC3339),
@@ -259,7 +259,7 @@ func (c *Handler) validateTokenClaims(ctx context.Context, claims jwt.Claims, ke
 	}
 
 	if !c.Config.GetGrantTypeJWTBearerIssuedDateOptional(ctx) && claims.IssuedAt == nil {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter MUST contain an \"iat\" (issued at) claim."),
 		)
 	}
@@ -271,7 +271,7 @@ func (c *Handler) validateTokenClaims(ctx context.Context, claims jwt.Claims, ke
 		issuedDate = time.Now()
 	}
 	if claims.Expiry.Time().Sub(issuedDate) > c.Config.GetJWTMaxDuration(ctx) {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHintf(
 				"The JWT in \"assertion\" request parameter contains an \"exp\" (expiration time) claim with value \"%s\" that is unreasonably far in the future, considering token issued at \"%s\".",
 				claims.Expiry.Time().Format(time.RFC3339),
@@ -281,7 +281,7 @@ func (c *Handler) validateTokenClaims(ctx context.Context, claims jwt.Claims, ke
 	}
 
 	if !c.Config.GetGrantTypeJWTBearerIDOptional(ctx) && claims.ID == "" {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("The JWT in \"assertion\" request parameter MUST contain an \"jti\" (JWT ID) claim."),
 		)
 	}
@@ -289,10 +289,10 @@ func (c *Handler) validateTokenClaims(ctx context.Context, claims jwt.Claims, ke
 	if claims.ID != "" {
 		used, err := c.Storage.IsJWTUsed(ctx, claims.ID)
 		if err != nil {
-			return errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+			return errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 		}
 		if used {
-			return errorsx.WithStack(fosite.ErrJTIKnown)
+			return errorsx.WithStack(oauthkit.ErrJTIKnown)
 		}
 	}
 
@@ -310,14 +310,14 @@ func audienceMatchesTokenURLs(claims jwt.Claims, tokenURLs []string) bool {
 
 type extendedSession interface {
 	Session
-	fosite.Session
+	oauthkit.Session
 }
 
-func (c *Handler) getSessionFromRequest(requester fosite.AccessRequester) (extendedSession, error) {
+func (c *Handler) getSessionFromRequest(requester oauthkit.AccessRequester) (extendedSession, error) {
 	session := requester.GetSession()
 	if jwtSession, ok := session.(extendedSession); !ok {
 		return nil, errorsx.WithStack(
-			fosite.ErrServerError.WithHintf("Session must be of type *rfc7523.Session but got type: %T", session),
+			oauthkit.ErrServerError.WithHintf("Session must be of type *rfc7523.Session but got type: %T", session),
 		)
 	} else {
 		return jwtSession, nil

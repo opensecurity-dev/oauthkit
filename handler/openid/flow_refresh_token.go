@@ -13,35 +13,35 @@ import (
 
 	"github.com/pkg/errors"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 )
 
 type OpenIDConnectRefreshHandler struct {
 	*IDTokenHandleHelper
 
 	Config interface {
-		fosite.IDTokenLifespanProvider
+		oauthkit.IDTokenLifespanProvider
 	}
 }
 
-func (c *OpenIDConnectRefreshHandler) HandleTokenEndpointRequest(ctx context.Context, request fosite.AccessRequester) error {
+func (c *OpenIDConnectRefreshHandler) HandleTokenEndpointRequest(ctx context.Context, request oauthkit.AccessRequester) error {
 	if !c.CanHandleTokenEndpointRequest(ctx, request) {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	if !request.GetGrantedScopes().Has("openid") {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	if !request.GetClient().GetGrantTypes().Has("refresh_token") {
-		return errorsx.WithStack(fosite.ErrUnauthorizedClient.WithHint("The OAuth 2.0 Client is not allowed to use the authorization grant \"refresh_token\"."))
+		return errorsx.WithStack(oauthkit.ErrUnauthorizedClient.WithHint("The OAuth 2.0 Client is not allowed to use the authorization grant \"refresh_token\"."))
 	}
 
 	// Refresh tokens can only be issued by an authorize_code which in turn disables the need to check if the id_token
 	// response type is enabled by the client.
 	//
 	// if !request.GetClient().GetResponseTypes().Has("id_token") {
-	// 	return errorsx.WithStack(fosite.ErrUnknownRequest.WithDebug("The client is not allowed to use response type id_token"))
+	// 	return errorsx.WithStack(oauthkit.ErrUnknownRequest.WithDebug("The client is not allowed to use response type id_token"))
 	// }
 
 	sess, ok := request.GetSession().(Session)
@@ -62,32 +62,32 @@ func (c *OpenIDConnectRefreshHandler) HandleTokenEndpointRequest(ctx context.Con
 	return nil
 }
 
-func (c *OpenIDConnectRefreshHandler) PopulateTokenEndpointResponse(ctx context.Context, requester fosite.AccessRequester, responder fosite.AccessResponder) error {
+func (c *OpenIDConnectRefreshHandler) PopulateTokenEndpointResponse(ctx context.Context, requester oauthkit.AccessRequester, responder oauthkit.AccessResponder) error {
 	if !c.CanHandleTokenEndpointRequest(ctx, requester) {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	if !requester.GetGrantedScopes().Has("openid") {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	if !requester.GetClient().GetGrantTypes().Has("refresh_token") {
-		return errorsx.WithStack(fosite.ErrInvalidGrant.WithHint("The OAuth 2.0 Client is not allowed to use the authorization grant \"refresh_token\"."))
+		return errorsx.WithStack(oauthkit.ErrInvalidGrant.WithHint("The OAuth 2.0 Client is not allowed to use the authorization grant \"refresh_token\"."))
 	}
 
 	// Disabled because this is already handled at the authorize_request_handler
 	// if !requester.GetClient().GetResponseTypes().Has("id_token") {
-	// 	 return errorsx.WithStack(fosite.ErrUnknownRequest.WithDebug("The client is not allowed to use response type id_token"))
+	// 	 return errorsx.WithStack(oauthkit.ErrUnknownRequest.WithDebug("The client is not allowed to use response type id_token"))
 	// }
 
 	sess, ok := requester.GetSession().(Session)
 	if !ok {
-		return errorsx.WithStack(fosite.ErrServerError.WithDebug("Failed to generate id token because session must be of type fosite/handler/openid.Session."))
+		return errorsx.WithStack(oauthkit.ErrServerError.WithDebug("Failed to generate id token because session must be of type fosite/handler/openid.Session."))
 	}
 
 	claims := sess.IDTokenClaims()
 	if claims.Subject == "" {
-		return errorsx.WithStack(fosite.ErrServerError.WithDebug("Failed to generate id token because subject is an empty string."))
+		return errorsx.WithStack(oauthkit.ErrServerError.WithDebug("Failed to generate id token because subject is an empty string."))
 	}
 
 	claims.AccessTokenHash = c.GetAccessTokenHash(ctx, requester, responder)
@@ -95,15 +95,15 @@ func (c *OpenIDConnectRefreshHandler) PopulateTokenEndpointResponse(ctx context.
 	claims.CodeHash = ""
 	claims.IssuedAt = time.Now().Truncate(time.Second)
 
-	idTokenLifespan := fosite.GetEffectiveLifespan(requester.GetClient(), fosite.GrantTypeRefreshToken, fosite.IDToken, c.Config.GetIDTokenLifespan(ctx))
+	idTokenLifespan := oauthkit.GetEffectiveLifespan(requester.GetClient(), oauthkit.GrantTypeRefreshToken, oauthkit.IDToken, c.Config.GetIDTokenLifespan(ctx))
 	return c.IssueExplicitIDToken(ctx, idTokenLifespan, requester, responder)
 }
 
-func (c *OpenIDConnectRefreshHandler) CanSkipClientAuth(ctx context.Context, requester fosite.AccessRequester) bool {
+func (c *OpenIDConnectRefreshHandler) CanSkipClientAuth(ctx context.Context, requester oauthkit.AccessRequester) bool {
 	return false
 }
 
-func (c *OpenIDConnectRefreshHandler) CanHandleTokenEndpointRequest(ctx context.Context, requester fosite.AccessRequester) bool {
+func (c *OpenIDConnectRefreshHandler) CanHandleTokenEndpointRequest(ctx context.Context, requester oauthkit.AccessRequester) bool {
 	// grant_type REQUIRED.
 	// Value MUST be set to "refresh_token"
 	return requester.GetGrantTypes().ExactOne("refresh_token")

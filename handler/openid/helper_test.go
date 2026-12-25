@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 var strat = &DefaultStrategy{
@@ -26,8 +26,8 @@ var strat = &DefaultStrategy{
 			return gen.MustRSAKey(), nil
 		},
 	},
-	Config: &fosite.Config{
-		MinParameterEntropy: fosite.MinParameterEntropy,
+	Config: &oauthkit.Config{
+		MinParameterEntropy: oauthkit.MinParameterEntropy,
 	},
 }
 
@@ -38,7 +38,7 @@ func TestGenerateIDToken(t *testing.T) {
 	chgen := internal.NewMockOpenIDConnectTokenStrategy(ctrl)
 	defer ctrl.Finish()
 
-	ar := fosite.NewAccessRequest(nil)
+	ar := oauthkit.NewAccessRequest(nil)
 	sess := &DefaultSession{
 		Claims: &jwt.IDTokenClaims{
 			Subject: "peter",
@@ -84,7 +84,7 @@ func TestIssueExplicitToken(t *testing.T) {
 	resp := internal.NewMockAccessResponder(ctrl)
 	defer ctrl.Finish()
 
-	ar := fosite.NewAuthorizeRequest()
+	ar := oauthkit.NewAuthorizeRequest()
 	ar.Form = url.Values{"nonce": {"111111111111"}}
 	ar.SetSession(&DefaultSession{Claims: &jwt.IDTokenClaims{
 		Subject: "peter",
@@ -101,7 +101,7 @@ func TestIssueImplicitToken(t *testing.T) {
 	resp := internal.NewMockAuthorizeResponder(ctrl)
 	defer ctrl.Finish()
 
-	ar := fosite.NewAuthorizeRequest()
+	ar := oauthkit.NewAuthorizeRequest()
 	ar.Form = url.Values{"nonce": {"111111111111"}}
 	ar.SetSession(&DefaultSession{Claims: &jwt.IDTokenClaims{
 		Subject: "peter",

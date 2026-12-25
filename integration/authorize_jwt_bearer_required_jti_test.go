@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/integration/clients"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/integration/clients"
 )
 
 type authorizeJWTBearerRequiredJtiSuite struct {
@@ -85,7 +85,7 @@ func (s *authorizeJWTBearerRequiredJtiSuite) assertBadResponse(t *testing.T, tok
 
 func TestAuthorizeJWTBearerRequiredJtiSuite(t *testing.T) {
 	provider := compose.Compose(
-		&fosite.Config{
+		&oauthkit.Config{
 			GrantTypeJWTBearerCanSkipClientAuth:  true,
 			GrantTypeJWTBearerIDOptional:         false,
 			GrantTypeJWTBearerIssuedDateOptional: true,
@@ -96,7 +96,7 @@ func TestAuthorizeJWTBearerRequiredJtiSuite(t *testing.T) {
 		compose.OAuth2ClientCredentialsGrantFactory,
 		compose.RFC7523AssertionGrantFactory,
 	)
-	testServer := mockServer(t, provider, &fosite.DefaultSession{})
+	testServer := mockServer(t, provider, &oauthkit.DefaultSession{})
 	defer testServer.Close()
 
 	client := newJWTBearerAppClient(testServer)

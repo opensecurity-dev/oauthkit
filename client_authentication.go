@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite
+package oauthkit
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 	"github.com/go-jose/go-jose/v3"
 	"github.com/pkg/errors"
 
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 // ClientAuthenticationStrategy provides a method signature for authenticating a client request

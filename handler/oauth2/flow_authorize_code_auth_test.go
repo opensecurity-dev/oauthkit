@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/storage"
 )
 
 func parseUrl(uu string) *url.URL {
@@ -31,56 +31,56 @@ func TestAuthorizeCode_HandleAuthorizeEndpointRequest(t *testing.T) {
 			handler := AuthorizeExplicitGrantHandler{
 				CoreStorage:           store,
 				AuthorizeCodeStrategy: strategy,
-				Config: &fosite.Config{
-					AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
-					ScopeStrategy:            fosite.HierarchicScopeStrategy,
+				Config: &oauthkit.Config{
+					AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
+					ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
 				},
 			}
 			for _, c := range []struct {
 				handler     AuthorizeExplicitGrantHandler
-				areq        *fosite.AuthorizeRequest
+				areq        *oauthkit.AuthorizeRequest
 				description string
 				expectErr   error
-				expect      func(t *testing.T, areq *fosite.AuthorizeRequest, aresp *fosite.AuthorizeResponse)
+				expect      func(t *testing.T, areq *oauthkit.AuthorizeRequest, aresp *oauthkit.AuthorizeResponse)
 			}{
 				{
 					handler: handler,
-					areq: &fosite.AuthorizeRequest{
-						ResponseTypes: fosite.Arguments{""},
-						Request:       *fosite.NewRequest(),
+					areq: &oauthkit.AuthorizeRequest{
+						ResponseTypes: oauthkit.Arguments{""},
+						Request:       *oauthkit.NewRequest(),
 					},
 					description: "should pass because not responsible for handling an empty response type",
 				},
 				{
 					handler: handler,
-					areq: &fosite.AuthorizeRequest{
-						ResponseTypes: fosite.Arguments{"foo"},
-						Request:       *fosite.NewRequest(),
+					areq: &oauthkit.AuthorizeRequest{
+						ResponseTypes: oauthkit.Arguments{"foo"},
+						Request:       *oauthkit.NewRequest(),
 					},
 					description: "should pass because not responsible for handling an invalid response type",
 				},
 				{
 					handler: handler,
-					areq: &fosite.AuthorizeRequest{
-						ResponseTypes: fosite.Arguments{"code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
-								ResponseTypes: fosite.Arguments{"code"},
+					areq: &oauthkit.AuthorizeRequest{
+						ResponseTypes: oauthkit.Arguments{"code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
+								ResponseTypes: oauthkit.Arguments{"code"},
 								RedirectURIs:  []string{"http://asdf.com/cb"},
 							},
 						},
 						RedirectURI: parseUrl("http://asdf.com/cb"),
 					},
 					description: "should fail because redirect uri is not https",
-					expectErr:   fosite.ErrInvalidRequest,
+					expectErr:   oauthkit.ErrInvalidRequest,
 				},
 				{
 					handler: handler,
-					areq: &fosite.AuthorizeRequest{
-						ResponseTypes: fosite.Arguments{"code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
-								ResponseTypes: fosite.Arguments{"code"},
+					areq: &oauthkit.AuthorizeRequest{
+						ResponseTypes: oauthkit.Arguments{"code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
+								ResponseTypes: oauthkit.Arguments{"code"},
 								RedirectURIs:  []string{"https://asdf.com/cb"},
 								Audience:      []string{"https://www.ory.sh/api"},
 							},
@@ -89,22 +89,22 @@ func TestAuthorizeCode_HandleAuthorizeEndpointRequest(t *testing.T) {
 						RedirectURI: parseUrl("https://asdf.com/cb"),
 					},
 					description: "should fail because audience doesn't match",
-					expectErr:   fosite.ErrInvalidRequest,
+					expectErr:   oauthkit.ErrInvalidRequest,
 				},
 				{
 					handler: handler,
-					areq: &fosite.AuthorizeRequest{
-						ResponseTypes: fosite.Arguments{"code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
-								ResponseTypes: fosite.Arguments{"code"},
+					areq: &oauthkit.AuthorizeRequest{
+						ResponseTypes: oauthkit.Arguments{"code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
+								ResponseTypes: oauthkit.Arguments{"code"},
 								RedirectURIs:  []string{"https://asdf.de/cb"},
 								Audience:      []string{"https://www.ory.sh/api"},
 							},
 							RequestedAudience: []string{"https://www.ory.sh/api"},
-							GrantedScope:      fosite.Arguments{"a", "b"},
-							Session: &fosite.DefaultSession{
-								ExpiresAt: map[fosite.TokenType]time.Time{fosite.AccessToken: time.Now().UTC().Add(time.Hour)},
+							GrantedScope:      oauthkit.Arguments{"a", "b"},
+							Session: &oauthkit.DefaultSession{
+								ExpiresAt: map[oauthkit.TokenType]time.Time{oauthkit.AccessToken: time.Now().UTC().Add(time.Hour)},
 							},
 							RequestedAt: time.Now().UTC(),
 						},
@@ -112,37 +112,37 @@ func TestAuthorizeCode_HandleAuthorizeEndpointRequest(t *testing.T) {
 						RedirectURI: parseUrl("https://asdf.de/cb"),
 					},
 					description: "should pass",
-					expect: func(t *testing.T, areq *fosite.AuthorizeRequest, aresp *fosite.AuthorizeResponse) {
+					expect: func(t *testing.T, areq *oauthkit.AuthorizeRequest, aresp *oauthkit.AuthorizeResponse) {
 						code := aresp.GetParameters().Get("code")
 						assert.NotEmpty(t, code)
 
 						assert.Equal(t, strings.Join(areq.GrantedScope, " "), aresp.GetParameters().Get("scope"))
 						assert.Equal(t, areq.State, aresp.GetParameters().Get("state"))
-						assert.Equal(t, fosite.ResponseModeQuery, areq.GetResponseMode())
+						assert.Equal(t, oauthkit.ResponseModeQuery, areq.GetResponseMode())
 					},
 				},
 				{
 					handler: AuthorizeExplicitGrantHandler{
 						CoreStorage:           store,
 						AuthorizeCodeStrategy: strategy,
-						Config: &fosite.Config{
-							ScopeStrategy:            fosite.HierarchicScopeStrategy,
-							AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+						Config: &oauthkit.Config{
+							ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+							AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 							OmitRedirectScopeParam:   true,
 						},
 					},
-					areq: &fosite.AuthorizeRequest{
-						ResponseTypes: fosite.Arguments{"code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
-								ResponseTypes: fosite.Arguments{"code"},
+					areq: &oauthkit.AuthorizeRequest{
+						ResponseTypes: oauthkit.Arguments{"code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
+								ResponseTypes: oauthkit.Arguments{"code"},
 								RedirectURIs:  []string{"https://asdf.de/cb"},
 								Audience:      []string{"https://www.ory.sh/api"},
 							},
 							RequestedAudience: []string{"https://www.ory.sh/api"},
-							GrantedScope:      fosite.Arguments{"a", "b"},
-							Session: &fosite.DefaultSession{
-								ExpiresAt: map[fosite.TokenType]time.Time{fosite.AccessToken: time.Now().UTC().Add(time.Hour)},
+							GrantedScope:      oauthkit.Arguments{"a", "b"},
+							Session: &oauthkit.DefaultSession{
+								ExpiresAt: map[oauthkit.TokenType]time.Time{oauthkit.AccessToken: time.Now().UTC().Add(time.Hour)},
 							},
 							RequestedAt: time.Now().UTC(),
 						},
@@ -150,18 +150,18 @@ func TestAuthorizeCode_HandleAuthorizeEndpointRequest(t *testing.T) {
 						RedirectURI: parseUrl("https://asdf.de/cb"),
 					},
 					description: "should pass but no scope in redirect uri",
-					expect: func(t *testing.T, areq *fosite.AuthorizeRequest, aresp *fosite.AuthorizeResponse) {
+					expect: func(t *testing.T, areq *oauthkit.AuthorizeRequest, aresp *oauthkit.AuthorizeResponse) {
 						code := aresp.GetParameters().Get("code")
 						assert.NotEmpty(t, code)
 
 						assert.Empty(t, aresp.GetParameters().Get("scope"))
 						assert.Equal(t, areq.State, aresp.GetParameters().Get("state"))
-						assert.Equal(t, fosite.ResponseModeQuery, areq.GetResponseMode())
+						assert.Equal(t, oauthkit.ResponseModeQuery, areq.GetResponseMode())
 					},
 				},
 			} {
 				t.Run("case="+c.description, func(t *testing.T) {
-					aresp := fosite.NewAuthorizeResponse()
+					aresp := oauthkit.NewAuthorizeResponse()
 					err := c.handler.HandleAuthorizeEndpointRequest(context.Background(), c.areq, aresp)
 					if c.expectErr != nil {
 						require.EqualError(t, err, c.expectErr.Error())

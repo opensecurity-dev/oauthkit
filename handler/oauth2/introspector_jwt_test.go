@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 func TestIntrospectJWT(t *testing.T) {
@@ -27,13 +27,13 @@ func TestIntrospectJWT(t *testing.T) {
 				return rsaKey, nil
 			},
 		},
-		Config: &fosite.Config{},
+		Config: &oauthkit.Config{},
 	}
 
 	var v = &StatelessJWTValidator{
 		Signer: strat,
-		Config: &fosite.Config{
-			ScopeStrategy: fosite.HierarchicScopeStrategy,
+		Config: &oauthkit.Config{
+			ScopeStrategy: oauthkit.HierarchicScopeStrategy,
 		},
 	}
 	for k, c := range []struct {
@@ -45,17 +45,17 @@ func TestIntrospectJWT(t *testing.T) {
 		{
 			description: "should fail because jwt is expired",
 			token: func() string {
-				jwt := jwtExpiredCase(fosite.AccessToken)
+				jwt := jwtExpiredCase(oauthkit.AccessToken)
 				token, _, err := strat.GenerateAccessToken(context.Background(), jwt)
 				assert.NoError(t, err)
 				return token
 			},
-			expectErr: fosite.ErrTokenExpired,
+			expectErr: oauthkit.ErrTokenExpired,
 		},
 		{
 			description: "should pass because scope was granted",
 			token: func() string {
-				jwt := jwtValidCase(fosite.AccessToken)
+				jwt := jwtValidCase(oauthkit.AccessToken)
 				jwt.GrantedScope = []string{"foo", "bar"}
 				token, _, err := strat.GenerateAccessToken(context.Background(), jwt)
 				assert.NoError(t, err)
@@ -66,18 +66,18 @@ func TestIntrospectJWT(t *testing.T) {
 		{
 			description: "should fail because scope was not granted",
 			token: func() string {
-				jwt := jwtValidCase(fosite.AccessToken)
+				jwt := jwtValidCase(oauthkit.AccessToken)
 				token, _, err := strat.GenerateAccessToken(context.Background(), jwt)
 				assert.NoError(t, err)
 				return token
 			},
 			scopes:    []string{"foo"},
-			expectErr: fosite.ErrInvalidScope,
+			expectErr: oauthkit.ErrInvalidScope,
 		},
 		{
 			description: "should fail because signature is invalid",
 			token: func() string {
-				jwt := jwtValidCase(fosite.AccessToken)
+				jwt := jwtValidCase(oauthkit.AccessToken)
 				token, _, err := strat.GenerateAccessToken(context.Background(), jwt)
 				assert.NoError(t, err)
 				parts := strings.Split(token, ".")
@@ -88,12 +88,12 @@ func TestIntrospectJWT(t *testing.T) {
 				parts[1] = base64.RawURLEncoding.EncodeToString([]byte(s))
 				return strings.Join(parts, ".")
 			},
-			expectErr: fosite.ErrTokenSignatureMismatch,
+			expectErr: oauthkit.ErrTokenSignatureMismatch,
 		},
 		{
 			description: "should pass",
 			token: func() string {
-				jwt := jwtValidCase(fosite.AccessToken)
+				jwt := jwtValidCase(oauthkit.AccessToken)
 				token, _, err := strat.GenerateAccessToken(context.Background(), jwt)
 				assert.NoError(t, err)
 				return token
@@ -105,8 +105,8 @@ func TestIntrospectJWT(t *testing.T) {
 				c.scopes = []string{}
 			}
 
-			areq := fosite.NewAccessRequest(nil)
-			_, err := v.IntrospectToken(context.Background(), c.token(), fosite.AccessToken, areq, c.scopes)
+			areq := oauthkit.NewAccessRequest(nil)
+			_, err := v.IntrospectToken(context.Background(), c.token(), oauthkit.AccessToken, areq, c.scopes)
 
 			if c.expectErr != nil {
 				require.EqualError(t, err, c.expectErr.Error())
@@ -124,20 +124,20 @@ func BenchmarkIntrospectJWT(b *testing.B) {
 			return gen.MustRSAKey(), nil
 		},
 		},
-		Config: &fosite.Config{},
+		Config: &oauthkit.Config{},
 	}
 
 	v := &StatelessJWTValidator{
 		Signer: strat,
 	}
 
-	jwt := jwtValidCase(fosite.AccessToken)
+	jwt := jwtValidCase(oauthkit.AccessToken)
 	token, _, err := strat.GenerateAccessToken(context.Background(), jwt)
 	assert.NoError(b, err)
-	areq := fosite.NewAccessRequest(nil)
+	areq := oauthkit.NewAccessRequest(nil)
 
 	for n := 0; n < b.N; n++ {
-		_, err = v.IntrospectToken(context.Background(), token, fosite.AccessToken, areq, []string{})
+		_, err = v.IntrospectToken(context.Background(), token, oauthkit.AccessToken, areq, []string{})
 	}
 
 	assert.NoError(b, err)

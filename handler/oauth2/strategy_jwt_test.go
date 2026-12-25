@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 var rsaKey = gen.MustRSAKey()
@@ -28,15 +28,15 @@ var j = &DefaultJWTStrategy{
 			return rsaKey, nil
 		},
 	},
-	Config: &fosite.Config{},
+	Config: &oauthkit.Config{},
 }
 
 // returns a valid JWT type. The JWTClaims.ExpiresAt time is intentionally
 // left empty to ensure it is pulled from the session's ExpiresAt map for
-// the given fosite.TokenType.
-var jwtValidCase = func(tokenType fosite.TokenType) *fosite.Request {
-	r := &fosite.Request{
-		Client: &fosite.DefaultClient{
+// the given oauthkit.TokenType.
+var jwtValidCase = func(tokenType oauthkit.TokenType) *oauthkit.Request {
+	r := &oauthkit.Request{
+		Client: &oauthkit.DefaultClient{
 			Secret: []byte("foobarfoobarfoobarfoobar"),
 		},
 		Session: &JWTSession{
@@ -50,7 +50,7 @@ var jwtValidCase = func(tokenType fosite.TokenType) *fosite.Request {
 			JWTHeader: &jwt.Headers{
 				Extra: make(map[string]interface{}),
 			},
-			ExpiresAt: map[fosite.TokenType]time.Time{
+			ExpiresAt: map[oauthkit.TokenType]time.Time{
 				tokenType: time.Now().UTC().Add(time.Hour),
 			},
 		},
@@ -63,9 +63,9 @@ var jwtValidCase = func(tokenType fosite.TokenType) *fosite.Request {
 	return r
 }
 
-var jwtValidCaseWithZeroRefreshExpiry = func(tokenType fosite.TokenType) *fosite.Request {
-	r := &fosite.Request{
-		Client: &fosite.DefaultClient{
+var jwtValidCaseWithZeroRefreshExpiry = func(tokenType oauthkit.TokenType) *oauthkit.Request {
+	r := &oauthkit.Request{
+		Client: &oauthkit.DefaultClient{
 			Secret: []byte("foobarfoobarfoobarfoobar"),
 		},
 		Session: &JWTSession{
@@ -79,9 +79,9 @@ var jwtValidCaseWithZeroRefreshExpiry = func(tokenType fosite.TokenType) *fosite
 			JWTHeader: &jwt.Headers{
 				Extra: make(map[string]interface{}),
 			},
-			ExpiresAt: map[fosite.TokenType]time.Time{
+			ExpiresAt: map[oauthkit.TokenType]time.Time{
 				tokenType:           time.Now().UTC().Add(time.Hour),
-				fosite.RefreshToken: {},
+				oauthkit.RefreshToken: {},
 			},
 		},
 	}
@@ -93,9 +93,9 @@ var jwtValidCaseWithZeroRefreshExpiry = func(tokenType fosite.TokenType) *fosite
 	return r
 }
 
-var jwtValidCaseWithRefreshExpiry = func(tokenType fosite.TokenType) *fosite.Request {
-	r := &fosite.Request{
-		Client: &fosite.DefaultClient{
+var jwtValidCaseWithRefreshExpiry = func(tokenType oauthkit.TokenType) *oauthkit.Request {
+	r := &oauthkit.Request{
+		Client: &oauthkit.DefaultClient{
 			Secret: []byte("foobarfoobarfoobarfoobar"),
 		},
 		Session: &JWTSession{
@@ -109,9 +109,9 @@ var jwtValidCaseWithRefreshExpiry = func(tokenType fosite.TokenType) *fosite.Req
 			JWTHeader: &jwt.Headers{
 				Extra: make(map[string]interface{}),
 			},
-			ExpiresAt: map[fosite.TokenType]time.Time{
+			ExpiresAt: map[oauthkit.TokenType]time.Time{
 				tokenType:           time.Now().UTC().Add(time.Hour),
-				fosite.RefreshToken: time.Now().UTC().Add(time.Hour * 2).Round(time.Hour),
+				oauthkit.RefreshToken: time.Now().UTC().Add(time.Hour * 2).Round(time.Hour),
 			},
 		},
 	}
@@ -125,10 +125,10 @@ var jwtValidCaseWithRefreshExpiry = func(tokenType fosite.TokenType) *fosite.Req
 
 // returns an expired JWT type. The JWTClaims.ExpiresAt time is intentionally
 // left empty to ensure it is pulled from the session's ExpiresAt map for
-// the given fosite.TokenType.
-var jwtExpiredCase = func(tokenType fosite.TokenType) *fosite.Request {
-	r := &fosite.Request{
-		Client: &fosite.DefaultClient{
+// the given oauthkit.TokenType.
+var jwtExpiredCase = func(tokenType oauthkit.TokenType) *oauthkit.Request {
+	r := &oauthkit.Request{
+		Client: &oauthkit.DefaultClient{
 			Secret: []byte("foobarfoobarfoobarfoobar"),
 		},
 		Session: &JWTSession{
@@ -143,7 +143,7 @@ var jwtExpiredCase = func(tokenType fosite.TokenType) *fosite.Request {
 			JWTHeader: &jwt.Headers{
 				Extra: make(map[string]interface{}),
 			},
-			ExpiresAt: map[fosite.TokenType]time.Time{
+			ExpiresAt: map[oauthkit.TokenType]time.Time{
 				tokenType: time.Now().UTC().Add(-time.Hour),
 			},
 		},
@@ -163,28 +163,28 @@ func TestAccessToken(t *testing.T) {
 		jwt.JWTScopeFieldBoth,
 	} {
 		for k, c := range []struct {
-			r    *fosite.Request
+			r    *oauthkit.Request
 			pass bool
 		}{
 			{
-				r:    jwtValidCase(fosite.AccessToken),
+				r:    jwtValidCase(oauthkit.AccessToken),
 				pass: true,
 			},
 			{
-				r:    jwtExpiredCase(fosite.AccessToken),
+				r:    jwtExpiredCase(oauthkit.AccessToken),
 				pass: false,
 			},
 			{
-				r:    jwtValidCaseWithZeroRefreshExpiry(fosite.AccessToken),
+				r:    jwtValidCaseWithZeroRefreshExpiry(oauthkit.AccessToken),
 				pass: true,
 			},
 			{
-				r:    jwtValidCaseWithRefreshExpiry(fosite.AccessToken),
+				r:    jwtValidCaseWithRefreshExpiry(oauthkit.AccessToken),
 				pass: true,
 			},
 		} {
 			t.Run(fmt.Sprintf("case=%d/%d", s, k), func(t *testing.T) {
-				j.Config = &fosite.Config{
+				j.Config = &oauthkit.Config{
 					JWTScopeClaimKey: scopeField,
 				}
 				token, signature, err := j.GenerateAccessToken(context.Background(), c.r)
@@ -210,7 +210,7 @@ func TestAccessToken(t *testing.T) {
 					assert.Equal(t, "email offline", scope)
 				}
 
-				extraClaimsSession, ok := c.r.GetSession().(fosite.ExtraClaimsSession)
+				extraClaimsSession, ok := c.r.GetSession().(oauthkit.ExtraClaimsSession)
 				require.True(t, ok)
 				claims := extraClaimsSession.GetExtraClaims()
 				assert.Equal(t, "bar", claims["foo"])

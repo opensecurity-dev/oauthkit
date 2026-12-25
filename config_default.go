@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite
+package oauthkit
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 
 	"github.com/hashicorp/go-retryablehttp"
 
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 	"github.com/ory/x/randx"
 
-	"github.com/ory/fosite/i18n"
+	"github.com/opensecurity-dev/oauthkit/i18n"
 )
 
 const (

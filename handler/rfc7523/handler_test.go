@@ -16,15 +16,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
 
 	"github.com/go-jose/go-jose/v3"
 	"github.com/go-jose/go-jose/v3/jwt"
 	"github.com/stretchr/testify/suite"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 // Define the suite, and absorb the built-in basic suite
@@ -38,7 +38,7 @@ type AuthorizeJWTGrantRequestHandlerTestSuite struct {
 	mockStore               *internal.MockRFC7523KeyStorage
 	mockAccessTokenStrategy *internal.MockAccessTokenStrategy
 	mockAccessTokenStore    *internal.MockAccessTokenStorage
-	accessRequest           *fosite.AccessRequest
+	accessRequest           *oauthkit.AccessRequest
 	handler                 *Handler
 }
 
@@ -66,14 +66,14 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) SetupTest() {
 	s.mockStore = internal.NewMockRFC7523KeyStorage(s.mockCtrl)
 	s.mockAccessTokenStrategy = internal.NewMockAccessTokenStrategy(s.mockCtrl)
 	s.mockAccessTokenStore = internal.NewMockAccessTokenStorage(s.mockCtrl)
-	s.accessRequest = fosite.NewAccessRequest(new(fosite.DefaultSession))
+	s.accessRequest = oauthkit.NewAccessRequest(new(oauthkit.DefaultSession))
 	s.accessRequest.Form = url.Values{}
-	s.accessRequest.Client = &fosite.DefaultClient{GrantTypes: []string{grantTypeJWTBearer}}
+	s.accessRequest.Client = &oauthkit.DefaultClient{GrantTypes: []string{grantTypeJWTBearer}}
 	s.handler = &Handler{
 		Storage: s.mockStore,
-		Config: &fosite.Config{
-			ScopeStrategy:                        fosite.HierarchicScopeStrategy,
-			AudienceMatchingStrategy:             fosite.DefaultAudienceMatchingStrategy,
+		Config: &oauthkit.Config{
+			ScopeStrategy:                        oauthkit.HierarchicScopeStrategy,
+			AudienceMatchingStrategy:             oauthkit.DefaultAudienceMatchingStrategy,
 			TokenURL:                             "https://www.example.com/token",
 			GrantTypeJWTBearerCanSkipClientAuth:  false,
 			GrantTypeJWTBearerIDOptional:         false,
@@ -83,7 +83,7 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) SetupTest() {
 		HandleHelper: &oauth2.HandleHelper{
 			AccessTokenStrategy: s.mockAccessTokenStrategy,
 			AccessTokenStorage:  s.mockAccessTokenStore,
-			Config: &fosite.Config{
+			Config: &oauthkit.Config{
 				AccessTokenLifespan: time.Hour,
 			},
 		},
@@ -104,25 +104,25 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestRequestWithInvalidGrantTy
 	err := s.handler.HandleTokenEndpointRequest(context.Background(), s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrUnknownRequest))
-	s.EqualError(err, fosite.ErrUnknownRequest.Error(), "expected error, because of invalid grant type")
+	s.True(errors.Is(err, oauthkit.ErrUnknownRequest))
+	s.EqualError(err, oauthkit.ErrUnknownRequest.Error(), "expected error, because of invalid grant type")
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestClientIsNotRegisteredForGrantType() {
 	// arrange
 	s.accessRequest.GrantTypes = []string{grantTypeJWTBearer}
-	s.accessRequest.Client = &fosite.DefaultClient{GrantTypes: []string{"authorization_code"}}
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerCanSkipClientAuth = false
+	s.accessRequest.Client = &oauthkit.DefaultClient{GrantTypes: []string{"authorization_code"}}
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerCanSkipClientAuth = false
 
 	// act
 	err := s.handler.HandleTokenEndpointRequest(context.Background(), s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrUnauthorizedClient))
-	s.EqualError(err, fosite.ErrUnauthorizedClient.Error(), "expected error, because client is not registered to use this grant type")
+	s.True(errors.Is(err, oauthkit.ErrUnauthorizedClient))
+	s.EqualError(err, oauthkit.ErrUnauthorizedClient.Error(), "expected error, because client is not registered to use this grant type")
 	s.Equal(
 		"The OAuth 2.0 Client is not allowed to use authorization grant \"urn:ietf:params:oauth:grant-type:jwt-bearer\".",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -134,11 +134,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestRequestWithoutAssertion()
 	err := s.handler.HandleTokenEndpointRequest(context.Background(), s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidRequest))
-	s.EqualError(err, fosite.ErrInvalidRequest.Error(), "expected error, because of missing assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidRequest))
+	s.EqualError(err, oauthkit.ErrInvalidRequest.Error(), "expected error, because of missing assertion")
 	s.Equal(
 		"The assertion request parameter must be set when using grant_type of 'urn:ietf:params:oauth:grant-type:jwt-bearer'.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -151,11 +151,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestRequestWithMalformedAsser
 	err := s.handler.HandleTokenEndpointRequest(context.Background(), s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of malformed assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of malformed assertion")
 	s.Equal(
 		"Unable to parse JSON Web Token passed in \"assertion\" request parameter.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -171,11 +171,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestRequestAssertionWithoutIs
 	err := s.handler.HandleTokenEndpointRequest(context.Background(), s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing issuer claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing issuer claim in assertion")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter MUST contain an \"iss\" (issuer) claim.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -191,11 +191,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestRequestAssertionWithoutSu
 	err := s.handler.HandleTokenEndpointRequest(context.Background(), s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing subject claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing subject claim in assertion")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter MUST contain a \"sub\" (subject) claim.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -206,20 +206,20 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestNoMatchingPublicKeyToChec
 	cl := s.createStandardClaim()
 	keyID := "my_key"
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
-	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(nil, fosite.ErrNotFound)
+	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(nil, oauthkit.ErrNotFound)
 
 	// act
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing public key to check assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing public key to check assertion")
 	s.Equal(
 		fmt.Sprintf(
 			"No public JWK was registered for issuer \"%s\" and subject \"%s\", and public key is required to check signature of JWT in \"assertion\" request parameter.",
 			cl.Issuer, cl.Subject,
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -230,20 +230,20 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestNoMatchingPublicKeysToChe
 	keyID := "" // provide no hint of what key was used to sign assertion
 	cl := s.createStandardClaim()
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
-	s.mockStore.EXPECT().GetPublicKeys(ctx, cl.Issuer, cl.Subject).Return(nil, fosite.ErrNotFound)
+	s.mockStore.EXPECT().GetPublicKeys(ctx, cl.Issuer, cl.Subject).Return(nil, oauthkit.ErrNotFound)
 
 	// act
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing public keys to check assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing public keys to check assertion")
 	s.Equal(
 		fmt.Sprintf(
 			"No public JWK was registered for issuer \"%s\" and subject \"%s\", and public key is required to check signature of JWT in \"assertion\" request parameter.",
 			cl.Issuer, cl.Subject,
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -261,9 +261,9 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestWrongPublicKeyToCheckAsse
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because wrong public key was registered for assertion")
-	s.Equal("Unable to verify the integrity of the 'assertion' value.", fosite.ErrorToRFC6749Error(err).HintField)
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because wrong public key was registered for assertion")
+	s.Equal("Unable to verify the integrity of the 'assertion' value.", oauthkit.ErrorToRFC6749Error(err).HintField)
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestWrongPublicKeysToCheckAssertionSignature() {
@@ -279,14 +279,14 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestWrongPublicKeysToCheckAss
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because wrong public keys was registered for assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because wrong public keys was registered for assertion")
 	s.Equal(
 		fmt.Sprintf(
 			"No public JWK was registered for issuer \"%s\" and subject \"%s\", and public key is required to check signature of JWT in \"assertion\" request parameter.",
 			cl.Issuer, cl.Subject,
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -305,11 +305,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestNoAudienceInAssertion() {
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing audience claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing audience claim in assertion")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter MUST contain an \"aud\" (audience) claim.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -328,14 +328,14 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestNotValidAudienceInAsserti
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of invalid audience claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of invalid audience claim in assertion")
 	s.Equal(
 		fmt.Sprintf(
 			`The JWT in "assertion" request parameter MUST contain an "aud" (audience) claim containing a value "%s" that identifies the authorization server as an intended audience.`,
 			strings.Join(s.handler.Config.GetTokenURLs(ctx), `" or "`),
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -354,11 +354,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestNoExpirationInAssertion()
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing expiration claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing expiration claim in assertion")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter MUST contain an \"exp\" (expiration time) claim.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -377,11 +377,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestExpiredAssertion() {
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because assertion expired")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because assertion expired")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter expired.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -401,14 +401,14 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionNotAcceptedBefor
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, nbf claim in assertion indicates, that assertion can not be accepted now")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, nbf claim in assertion indicates, that assertion can not be accepted now")
 	s.Equal(
 		fmt.Sprintf(
 			"The JWT in \"assertion\" request parameter contains an \"nbf\" (not before) claim, that identifies the time '%s' before which the token MUST NOT be accepted.",
 			nbf.Format(time.RFC3339),
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -420,7 +420,7 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithoutRequiredI
 	pubKey := s.createJWK(s.privateKey.Public(), keyID)
 	cl := s.createStandardClaim()
 	cl.IssuedAt = nil
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerIssuedDateOptional = false
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerIssuedDateOptional = false
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 
@@ -428,11 +428,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithoutRequiredI
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing iat claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing iat claim in assertion")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter MUST contain an \"iat\" (issued at) claim.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -445,8 +445,8 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithIssueDateFar
 	issuedAt := time.Now().AddDate(0, 0, -31)
 	cl := s.createStandardClaim()
 	cl.IssuedAt = jwt.NewNumericDate(issuedAt)
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerIssuedDateOptional = false
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerMaxDuration = time.Hour * 24 * 30
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerIssuedDateOptional = false
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerMaxDuration = time.Hour * 24 * 30
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 
@@ -454,15 +454,15 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithIssueDateFar
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because assertion was issued far in the past")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because assertion was issued far in the past")
 	s.Equal(
 		fmt.Sprintf(
 			"The JWT in \"assertion\" request parameter contains an \"exp\" (expiration time) claim with value \"%s\" that is unreasonably far in the future, considering token issued at \"%s\".",
 			cl.Expiry.Time().Format(time.RFC3339),
 			cl.IssuedAt.Time().Format(time.RFC3339),
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -475,8 +475,8 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithExpirationDa
 	cl := s.createStandardClaim()
 	cl.IssuedAt = jwt.NewNumericDate(time.Now().AddDate(0, 0, -15))
 	cl.Expiry = jwt.NewNumericDate(time.Now().AddDate(0, 0, 20))
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerIssuedDateOptional = false
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerMaxDuration = time.Hour * 24 * 30
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerIssuedDateOptional = false
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerMaxDuration = time.Hour * 24 * 30
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 
@@ -484,15 +484,15 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithExpirationDa
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because assertion will expire unreasonably far in the future.")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because assertion will expire unreasonably far in the future.")
 	s.Equal(
 		fmt.Sprintf(
 			"The JWT in \"assertion\" request parameter contains an \"exp\" (expiration time) claim with value \"%s\" that is unreasonably far in the future, considering token issued at \"%s\".",
 			cl.Expiry.Time().Format(time.RFC3339),
 			cl.IssuedAt.Time().Format(time.RFC3339),
 		),
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -505,8 +505,8 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithExpirationDa
 	cl := s.createStandardClaim()
 	cl.IssuedAt = nil
 	cl.Expiry = jwt.NewNumericDate(time.Now().AddDate(0, 0, 31))
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerIssuedDateOptional = true
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerMaxDuration = time.Hour * 24 * 30
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerIssuedDateOptional = true
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerMaxDuration = time.Hour * 24 * 30
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 
@@ -514,8 +514,8 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithExpirationDa
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because assertion will expire unreasonably far in the future.")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because assertion will expire unreasonably far in the future.")
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithoutRequiredTokenID() {
@@ -533,11 +533,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithoutRequiredT
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidGrant))
-	s.EqualError(err, fosite.ErrInvalidGrant.Error(), "expected error, because of missing jti claim in assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidGrant))
+	s.EqualError(err, oauthkit.ErrInvalidGrant.Error(), "expected error, because of missing jti claim in assertion")
 	s.Equal(
 		"The JWT in \"assertion\" request parameter MUST contain an \"jti\" (JWT ID) claim.",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -556,8 +556,8 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionAlreadyUsed() {
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrJTIKnown))
-	s.EqualError(err, fosite.ErrJTIKnown.Error(), "expected error, because assertion was used")
+	s.True(errors.Is(err, oauthkit.ErrJTIKnown))
+	s.EqualError(err, oauthkit.ErrJTIKnown.Error(), "expected error, because assertion was used")
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestErrWhenCheckingIfJWTWasUsed() {
@@ -569,14 +569,14 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestErrWhenCheckingIfJWTWasUs
 	cl := s.createStandardClaim()
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
-	s.mockStore.EXPECT().IsJWTUsed(ctx, cl.ID).Return(false, fosite.ErrServerError)
+	s.mockStore.EXPECT().IsJWTUsed(ctx, cl.ID).Return(false, oauthkit.ErrServerError)
 
 	// act
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrServerError))
-	s.EqualError(err, fosite.ErrServerError.Error(), "expected error, because error occurred while trying to check if jwt was used")
+	s.True(errors.Is(err, oauthkit.ErrServerError))
+	s.EqualError(err, oauthkit.ErrServerError.Error(), "expected error, because error occurred while trying to check if jwt was used")
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestErrWhenMarkingJWTAsUsed() {
@@ -590,14 +590,14 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestErrWhenMarkingJWTAsUsed()
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 	s.mockStore.EXPECT().GetPublicKeyScopes(ctx, cl.Issuer, cl.Subject, keyID).Return([]string{"valid_scope"}, nil)
 	s.mockStore.EXPECT().IsJWTUsed(ctx, cl.ID).Return(false, nil)
-	s.mockStore.EXPECT().MarkJWTUsedForTime(ctx, cl.ID, cl.Expiry.Time()).Return(fosite.ErrServerError)
+	s.mockStore.EXPECT().MarkJWTUsedForTime(ctx, cl.ID, cl.Expiry.Time()).Return(oauthkit.ErrServerError)
 
 	// act
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrServerError))
-	s.EqualError(err, fosite.ErrServerError.Error(), "expected error, because error occurred while trying to mark jwt as used")
+	s.True(errors.Is(err, oauthkit.ErrServerError))
+	s.EqualError(err, oauthkit.ErrServerError.Error(), "expected error, because error occurred while trying to mark jwt as used")
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestErrWhileFetchingPublicKeyScope() {
@@ -610,15 +610,15 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestErrWhileFetchingPublicKey
 
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
-	s.mockStore.EXPECT().GetPublicKeyScopes(ctx, cl.Issuer, cl.Subject, keyID).Return([]string{}, fosite.ErrServerError)
+	s.mockStore.EXPECT().GetPublicKeyScopes(ctx, cl.Issuer, cl.Subject, keyID).Return([]string{}, oauthkit.ErrServerError)
 	s.mockStore.EXPECT().IsJWTUsed(ctx, cl.ID).Return(false, nil)
 
 	// act
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrServerError))
-	s.EqualError(err, fosite.ErrServerError.Error(), "expected error, because error occurred while fetching public key scopes")
+	s.True(errors.Is(err, oauthkit.ErrServerError))
+	s.EqualError(err, oauthkit.ErrServerError.Error(), "expected error, because error occurred while fetching public key scopes")
 }
 
 func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithInvalidScopes() {
@@ -639,11 +639,11 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionWithInvalidScope
 	err := s.handler.HandleTokenEndpointRequest(ctx, s.accessRequest)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrInvalidScope))
-	s.EqualError(err, fosite.ErrInvalidScope.Error(), "expected error, because requested scopes don't match allowed scope for this assertion")
+	s.True(errors.Is(err, oauthkit.ErrInvalidScope))
+	s.EqualError(err, oauthkit.ErrInvalidScope.Error(), "expected error, because requested scopes don't match allowed scope for this assertion")
 	s.Equal(
 		"The public key registered for issuer \"trusted_issuer\" and subject \"some_ro\" is not allowed to request scope \"some_scope\".",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -696,7 +696,7 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionIsValidWhenJWTID
 	keyID := "my_key"
 	pubKey := s.createJWK(s.privateKey.Public(), keyID)
 	cl := s.createStandardClaim()
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerIDOptional = true
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerIDOptional = true
 	cl.ID = ""
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
@@ -717,7 +717,7 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestAssertionIsValidWhenJWTIs
 	pubKey := s.createJWK(s.privateKey.Public(), keyID)
 	cl := s.createStandardClaim()
 	cl.IssuedAt = nil
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerIssuedDateOptional = true
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerIssuedDateOptional = true
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 	s.mockStore.EXPECT().GetPublicKeyScopes(ctx, cl.Issuer, cl.Subject, keyID).Return([]string{"valid_scope"}, nil)
@@ -738,8 +738,8 @@ func (s *AuthorizeJWTGrantRequestHandlerTestSuite) TestRequestIsValidWhenClientA
 	keyID := "my_key"
 	pubKey := s.createJWK(s.privateKey.Public(), keyID)
 	cl := s.createStandardClaim()
-	s.accessRequest.Client = &fosite.DefaultClient{}
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerCanSkipClientAuth = true
+	s.accessRequest.Client = &oauthkit.DefaultClient{}
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerCanSkipClientAuth = true
 	s.accessRequest.Form.Add("assertion", s.createTestAssertion(cl, keyID))
 	s.mockStore.EXPECT().GetPublicKey(ctx, cl.Issuer, cl.Subject, keyID).Return(&pubKey, nil)
 	s.mockStore.EXPECT().GetPublicKeyScopes(ctx, cl.Issuer, cl.Subject, keyID).Return([]string{"valid_scope"}, nil)
@@ -813,8 +813,8 @@ type AuthorizeJWTGrantPopulateTokenEndpointTestSuite struct {
 	mockStore               *internal.MockRFC7523KeyStorage
 	mockAccessTokenStrategy *internal.MockAccessTokenStrategy
 	mockAccessTokenStore    *internal.MockAccessTokenStorage
-	accessRequest           *fosite.AccessRequest
-	accessResponse          *fosite.AccessResponse
+	accessRequest           *oauthkit.AccessRequest
+	accessResponse          *oauthkit.AccessResponse
 	handler                 *Handler
 }
 
@@ -842,15 +842,15 @@ func (s *AuthorizeJWTGrantPopulateTokenEndpointTestSuite) SetupTest() {
 	s.mockStore = internal.NewMockRFC7523KeyStorage(s.mockCtrl)
 	s.mockAccessTokenStrategy = internal.NewMockAccessTokenStrategy(s.mockCtrl)
 	s.mockAccessTokenStore = internal.NewMockAccessTokenStorage(s.mockCtrl)
-	s.accessRequest = fosite.NewAccessRequest(new(fosite.DefaultSession))
+	s.accessRequest = oauthkit.NewAccessRequest(new(oauthkit.DefaultSession))
 	s.accessRequest.Form = url.Values{}
-	s.accessRequest.Client = &fosite.DefaultClient{GrantTypes: []string{grantTypeJWTBearer}}
-	s.accessResponse = fosite.NewAccessResponse()
+	s.accessRequest.Client = &oauthkit.DefaultClient{GrantTypes: []string{grantTypeJWTBearer}}
+	s.accessResponse = oauthkit.NewAccessResponse()
 	s.handler = &Handler{
 		Storage: s.mockStore,
-		Config: &fosite.Config{
-			ScopeStrategy:                        fosite.HierarchicScopeStrategy,
-			AudienceMatchingStrategy:             fosite.DefaultAudienceMatchingStrategy,
+		Config: &oauthkit.Config{
+			ScopeStrategy:                        oauthkit.HierarchicScopeStrategy,
+			AudienceMatchingStrategy:             oauthkit.DefaultAudienceMatchingStrategy,
 			TokenURL:                             "https://www.example.com/token",
 			GrantTypeJWTBearerCanSkipClientAuth:  false,
 			GrantTypeJWTBearerIDOptional:         false,
@@ -860,7 +860,7 @@ func (s *AuthorizeJWTGrantPopulateTokenEndpointTestSuite) SetupTest() {
 		HandleHelper: &oauth2.HandleHelper{
 			AccessTokenStrategy: s.mockAccessTokenStrategy,
 			AccessTokenStorage:  s.mockAccessTokenStore,
-			Config: &fosite.Config{
+			Config: &oauthkit.Config{
 				AccessTokenLifespan: time.Hour,
 			},
 		},
@@ -881,25 +881,25 @@ func (s *AuthorizeJWTGrantPopulateTokenEndpointTestSuite) TestRequestWithInvalid
 	err := s.handler.PopulateTokenEndpointResponse(context.Background(), s.accessRequest, s.accessResponse)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrUnknownRequest))
-	s.EqualError(err, fosite.ErrUnknownRequest.Error(), "expected error, because of invalid grant type")
+	s.True(errors.Is(err, oauthkit.ErrUnknownRequest))
+	s.EqualError(err, oauthkit.ErrUnknownRequest.Error(), "expected error, because of invalid grant type")
 }
 
 func (s *AuthorizeJWTGrantPopulateTokenEndpointTestSuite) TestClientIsNotRegisteredForGrantType() {
 	// arrange
 	s.accessRequest.GrantTypes = []string{grantTypeJWTBearer}
-	s.accessRequest.Client = &fosite.DefaultClient{GrantTypes: []string{"authorization_code"}}
-	s.handler.Config.(*fosite.Config).GrantTypeJWTBearerCanSkipClientAuth = false
+	s.accessRequest.Client = &oauthkit.DefaultClient{GrantTypes: []string{"authorization_code"}}
+	s.handler.Config.(*oauthkit.Config).GrantTypeJWTBearerCanSkipClientAuth = false
 
 	// act
 	err := s.handler.PopulateTokenEndpointResponse(context.Background(), s.accessRequest, s.accessResponse)
 
 	// assert
-	s.True(errors.Is(err, fosite.ErrUnauthorizedClient))
-	s.EqualError(err, fosite.ErrUnauthorizedClient.Error(), "expected error, because client is not registered to use this grant type")
+	s.True(errors.Is(err, oauthkit.ErrUnauthorizedClient))
+	s.EqualError(err, oauthkit.ErrUnauthorizedClient.Error(), "expected error, because client is not registered to use this grant type")
 	s.Equal(
 		"The OAuth 2.0 Client is not allowed to use authorization grant \"urn:ietf:params:oauth:grant-type:jwt-bearer\".",
-		fosite.ErrorToRFC6749Error(err).HintField,
+		oauthkit.ErrorToRFC6749Error(err).HintField,
 	)
 }
 
@@ -928,8 +928,8 @@ func (s *AuthorizeJWTGrantPopulateTokenEndpointTestSuite) TestAccessTokenIssuedS
 }
 
 func (s *AuthorizeJWTGrantPopulateTokenEndpointTestSuite) TestAccessTokenIssuedSuccessfullyWithCustomLifespan() {
-	s.accessRequest.Client = &fosite.DefaultClientWithCustomTokenLifespans{
-		DefaultClient: &fosite.DefaultClient{
+	s.accessRequest.Client = &oauthkit.DefaultClientWithCustomTokenLifespans{
+		DefaultClient: &oauthkit.DefaultClient{
 			GrantTypes: []string{grantTypeJWTBearer},
 		},
 		TokenLifespans: &internal.TestLifespans,

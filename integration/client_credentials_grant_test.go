@@ -19,10 +19,10 @@ import (
 	"github.com/tidwall/gjson"
 	goauth "golang.org/x/oauth2"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 func TestClientCredentialsFlow(t *testing.T) {
@@ -48,13 +48,13 @@ func introspect(t *testing.T, ts *httptest.Server, token string, p interface{}, 
 }
 
 func runClientCredentialsGrantTest(t *testing.T, strategy oauth2.AccessTokenStrategy) {
-	f := compose.Compose(new(fosite.Config), fositeStore, strategy, compose.OAuth2ClientCredentialsGrantFactory, compose.OAuth2TokenIntrospectionFactory)
-	ts := mockServer(t, f, &fosite.DefaultSession{})
+	f := compose.Compose(new(oauthkit.Config), fositeStore, strategy, compose.OAuth2ClientCredentialsGrantFactory, compose.OAuth2TokenIntrospectionFactory)
+	ts := mockServer(t, f, &oauthkit.DefaultSession{})
 	defer ts.Close()
 
 	oauthClient := newOAuth2AppClient(ts)
-	fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
-	fositeStore.Clients["custom-lifespan-client"].(*fosite.DefaultClientWithCustomTokenLifespans).RedirectURIs[0] = ts.URL + "/callback"
+	fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
+	fositeStore.Clients["custom-lifespan-client"].(*oauthkit.DefaultClientWithCustomTokenLifespans).RedirectURIs[0] = ts.URL + "/callback"
 	for k, c := range []struct {
 		description string
 		setup       func()
@@ -101,7 +101,7 @@ func runClientCredentialsGrantTest(t *testing.T, strategy oauth2.AccessTokenStra
 				assert.Equal(t, "fosite", gjson.GetBytes(j, "scope").String())
 				atReq, ok := fositeStore.AccessTokens[strings.Split(token.AccessToken, ".")[1]]
 				require.True(t, ok)
-				atExp := atReq.GetSession().GetExpiresAt(fosite.AccessToken)
+				atExp := atReq.GetSession().GetExpiresAt(oauthkit.AccessToken)
 				internal.RequireEqualTime(t, time.Now().UTC().Add(time.Hour), atExp, time.Minute)
 				atExpIn := time.Duration(token.Extra("expires_in").(float64)) * time.Second
 				internal.RequireEqualDuration(t, time.Hour, atExpIn, time.Minute)
@@ -121,11 +121,11 @@ func runClientCredentialsGrantTest(t *testing.T, strategy oauth2.AccessTokenStra
 
 				atReq, ok := fositeStore.AccessTokens[strings.Split(token.AccessToken, ".")[1]]
 				require.True(t, ok)
-				atExp := atReq.GetSession().GetExpiresAt(fosite.AccessToken)
+				atExp := atReq.GetSession().GetExpiresAt(oauthkit.AccessToken)
 				internal.RequireEqualTime(t, time.Now().UTC().Add(*internal.TestLifespans.ClientCredentialsGrantAccessTokenLifespan), atExp, time.Minute)
 				atExpIn := time.Duration(token.Extra("expires_in").(float64)) * time.Second
 				internal.RequireEqualDuration(t, *internal.TestLifespans.ClientCredentialsGrantAccessTokenLifespan, atExpIn, time.Minute)
-				rtExp := atReq.GetSession().GetExpiresAt(fosite.RefreshToken)
+				rtExp := atReq.GetSession().GetExpiresAt(oauthkit.RefreshToken)
 				internal.RequireEqualTime(t, time.Time{}, rtExp, time.Minute)
 			},
 		},

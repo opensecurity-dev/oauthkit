@@ -12,11 +12,11 @@ import (
 
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit/internal"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/rfc8628"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/rfc8628"
+	"github.com/opensecurity-dev/oauthkit/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,27 +26,27 @@ func Test_HandleDeviceEndpointRequest(t *testing.T) {
 	handler := rfc8628.DeviceAuthHandler{
 		Storage:  store,
 		Strategy: &hmacshaStrategy,
-		Config: &fosite.Config{
+		Config: &oauthkit.Config{
 			DeviceAndUserCodeLifespan:      time.Minute * 10,
 			DeviceAuthTokenPollingInterval: time.Second * 5,
 			DeviceVerificationURL:          "www.test.com",
 			AccessTokenLifespan:            time.Hour,
 			RefreshTokenLifespan:           time.Hour,
-			ScopeStrategy:                  fosite.HierarchicScopeStrategy,
-			AudienceMatchingStrategy:       fosite.DefaultAudienceMatchingStrategy,
+			ScopeStrategy:                  oauthkit.HierarchicScopeStrategy,
+			AudienceMatchingStrategy:       oauthkit.DefaultAudienceMatchingStrategy,
 			RefreshTokenScopes:             []string{"offline"},
 		},
 	}
 
-	req := &fosite.DeviceRequest{
-		Request: fosite.Request{
-			Client: &fosite.DefaultClient{
+	req := &oauthkit.DeviceRequest{
+		Request: oauthkit.Request{
+			Client: &oauthkit.DefaultClient{
 				Audience: []string{"https://www.ory.sh/api"},
 			},
-			Session: &fosite.DefaultSession{},
+			Session: &oauthkit.DefaultSession{},
 		},
 	}
-	resp := fosite.NewDeviceResponse()
+	resp := oauthkit.NewDeviceResponse()
 	err := handler.HandleDeviceEndpointRequest(context.Background(), req, resp)
 
 	require.NoError(t, err)
@@ -63,19 +63,19 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 	var mockRFC8628CodeStrategy *internal.MockRFC8628CodeStrategy
 
 	ctx := context.Background()
-	req := &fosite.DeviceRequest{
-		Request: fosite.Request{
-			Client: &fosite.DefaultClient{
+	req := &oauthkit.DeviceRequest{
+		Request: oauthkit.Request{
+			Client: &oauthkit.DefaultClient{
 				Audience: []string{"https://www.ory.sh/api"},
 			},
-			Session: &fosite.DefaultSession{},
+			Session: &oauthkit.DefaultSession{},
 		},
 	}
 
 	testCases := []struct {
 		description string
 		setup       func()
-		check       func(t *testing.T, resp *fosite.DeviceResponse)
+		check       func(t *testing.T, resp *oauthkit.DeviceResponse)
 		expectError error
 	}{
 		{
@@ -95,7 +95,7 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 					CreateDeviceAuthSession(ctx, "signature", "signature2", gomock.Any()).
 					Return(nil)
 			},
-			check: func(t *testing.T, resp *fosite.DeviceResponse) {
+			check: func(t *testing.T, resp *oauthkit.DeviceResponse) {
 				assert.Equal(t, "userCode", resp.GetUserCode())
 			},
 		},
@@ -114,7 +114,7 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 					mockRFC8628CoreStorage.
 						EXPECT().
 						CreateDeviceAuthSession(ctx, "signature", "duplicatedSignature", gomock.Any()).
-						Return(fosite.ErrExistingUserCodeSignature),
+						Return(oauthkit.ErrExistingUserCodeSignature),
 					mockRFC8628CodeStrategy.
 						EXPECT().
 						GenerateUserCode(ctx).
@@ -125,7 +125,7 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 						Return(nil),
 				)
 			},
-			check: func(t *testing.T, resp *fosite.DeviceResponse) {
+			check: func(t *testing.T, resp *oauthkit.DeviceResponse) {
 				assert.Equal(t, "uniqueUserCode", resp.GetUserCode())
 			},
 		},
@@ -144,13 +144,13 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 				mockRFC8628CoreStorage.
 					EXPECT().
 					CreateDeviceAuthSession(ctx, "signature", "duplicatedSignature", gomock.Any()).
-					Return(fosite.ErrExistingUserCodeSignature).
+					Return(oauthkit.ErrExistingUserCodeSignature).
 					Times(rfc8628.MaxAttempts)
 			},
-			check: func(t *testing.T, resp *fosite.DeviceResponse) {
+			check: func(t *testing.T, resp *oauthkit.DeviceResponse) {
 				assert.Empty(t, resp.GetUserCode())
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail if another error is returned",
@@ -168,10 +168,10 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 					CreateDeviceAuthSession(ctx, "signature", "userCodeSignature", gomock.Any()).
 					Return(errors.New("some error"))
 			},
-			check: func(t *testing.T, resp *fosite.DeviceResponse) {
+			check: func(t *testing.T, resp *oauthkit.DeviceResponse) {
 				assert.Empty(t, resp.GetUserCode())
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 	}
 
@@ -186,14 +186,14 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 			h := rfc8628.DeviceAuthHandler{
 				Storage:  mockRFC8628CoreStorage,
 				Strategy: mockRFC8628CodeStrategy,
-				Config: &fosite.Config{
+				Config: &oauthkit.Config{
 					DeviceAndUserCodeLifespan:      time.Minute * 10,
 					DeviceAuthTokenPollingInterval: time.Second * 5,
 					DeviceVerificationURL:          "www.test.com",
 					AccessTokenLifespan:            time.Hour,
 					RefreshTokenLifespan:           time.Hour,
-					ScopeStrategy:                  fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy:       fosite.DefaultAudienceMatchingStrategy,
+					ScopeStrategy:                  oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy:       oauthkit.DefaultAudienceMatchingStrategy,
 					RefreshTokenScopes:             []string{"offline"},
 				},
 			}
@@ -202,7 +202,7 @@ func Test_HandleDeviceEndpointRequestWithRetry(t *testing.T) {
 				testCase.setup()
 			}
 
-			resp := fosite.NewDeviceResponse()
+			resp := oauthkit.NewDeviceResponse()
 			err := h.HandleDeviceEndpointRequest(ctx, req, resp)
 
 			if testCase.expectError != nil {

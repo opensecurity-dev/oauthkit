@@ -19,14 +19,14 @@ import (
 
 	"github.com/pkg/errors"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 )
 
 type HMACStrategyConfigurator interface {
-	fosite.TokenEntropyProvider
-	fosite.GlobalSecretProvider
-	fosite.RotatedGlobalSecretsProvider
-	fosite.HMACHashingProvider
+	oauthkit.TokenEntropyProvider
+	oauthkit.GlobalSecretProvider
+	oauthkit.RotatedGlobalSecretsProvider
+	oauthkit.HMACHashingProvider
 }
 
 // HMACStrategy is responsible for generating and validating challenges.
@@ -111,7 +111,7 @@ func (c *HMACStrategy) Validate(ctx context.Context, token string) (err error) {
 	for _, key := range keys {
 		if err = c.validate(ctx, key, token); err == nil {
 			return nil
-		} else if errors.Is(err, fosite.ErrTokenSignatureMismatch) {
+		} else if errors.Is(err, oauthkit.ErrTokenSignatureMismatch) {
 			// Continue to the next key. The error will be returned if it is the last key.
 		} else {
 			return err
@@ -131,11 +131,11 @@ func (c *HMACStrategy) validate(ctx context.Context, secret []byte, token string
 
 	tokenKey, tokenSignature, ok := strings.Cut(token, ".")
 	if !ok {
-		return errorsx.WithStack(fosite.ErrInvalidTokenFormat)
+		return errorsx.WithStack(oauthkit.ErrInvalidTokenFormat)
 	}
 
 	if tokenKey == "" || tokenSignature == "" {
-		return errorsx.WithStack(fosite.ErrInvalidTokenFormat)
+		return errorsx.WithStack(oauthkit.ErrInvalidTokenFormat)
 	}
 
 	decodedTokenSignature, err := b64.DecodeString(tokenSignature)
@@ -151,7 +151,7 @@ func (c *HMACStrategy) validate(ctx context.Context, secret []byte, token string
 	expectedMAC := c.generateHMAC(ctx, decodedTokenKey, &signingKey)
 	if !hmac.Equal(expectedMAC, decodedTokenSignature) {
 		// Hash is invalid
-		return errorsx.WithStack(fosite.ErrTokenSignatureMismatch)
+		return errorsx.WithStack(oauthkit.ErrTokenSignatureMismatch)
 	}
 
 	return nil

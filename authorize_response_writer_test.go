@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite_test
+package oauthkit_test
 
 import (
 	"context"
@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	. "github.com/ory/fosite"
-	. "github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	. "github.com/opensecurity-dev/oauthkit"
+	. "github.com/opensecurity-dev/oauthkit/internal"
 )
 
 func TestNewAuthorizeResponse(t *testing.T) {
@@ -79,7 +79,7 @@ func TestNewAuthorizeResponse(t *testing.T) {
 				ar.EXPECT().GetResponseTypes().Return([]string{"token", "code"})
 			},
 			isErr:     true,
-			expectErr: ErrUnsupportedResponseMode.WithHintf("Insecure response_mode '%s' for the response_type '%s'.", ResponseModeQuery, fosite.Arguments{"token", "code"}),
+			expectErr: ErrUnsupportedResponseMode.WithHintf("Insecure response_mode '%s' for the response_type '%s'.", ResponseModeQuery, oauthkit.Arguments{"token", "code"}),
 		},
 	} {
 		c.mock()

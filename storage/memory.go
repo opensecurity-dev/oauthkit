@@ -12,8 +12,8 @@ import (
 	"github.com/go-jose/go-jose/v3"
 	"github.com/google/uuid"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 type MemoryUserRelation struct {
@@ -42,13 +42,13 @@ type DeviceAuthPair struct {
 }
 
 type MemoryStore struct {
-	Clients         map[string]fosite.Client
+	Clients         map[string]oauthkit.Client
 	AuthorizeCodes  map[string]StoreAuthorizeCode
-	IDSessions      map[string]fosite.Requester
-	AccessTokens    map[string]fosite.Requester
+	IDSessions      map[string]oauthkit.Requester
+	AccessTokens    map[string]oauthkit.Requester
 	RefreshTokens   map[string]StoreRefreshToken
-	DeviceAuths     map[string]fosite.DeviceRequester
-	PKCES           map[string]fosite.Requester
+	DeviceAuths     map[string]oauthkit.DeviceRequester
+	PKCES           map[string]oauthkit.Requester
 	Users           map[string]MemoryUserRelation
 	BlacklistedJTIs map[string]time.Time
 	// In-memory request ID to token signatures
@@ -58,7 +58,7 @@ type MemoryStore struct {
 	UserCodesRequestIDs    map[string]string
 	// Public keys to check signature in auth grant jwt assertion.
 	IssuerPublicKeys map[string]IssuerPublicKeys
-	PARSessions      map[string]fosite.AuthorizeRequester
+	PARSessions      map[string]oauthkit.AuthorizeRequester
 
 	clientsMutex                sync.RWMutex
 	authorizeCodesMutex         sync.RWMutex
@@ -78,13 +78,13 @@ type MemoryStore struct {
 
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		Clients:                make(map[string]fosite.Client),
+		Clients:                make(map[string]oauthkit.Client),
 		AuthorizeCodes:         make(map[string]StoreAuthorizeCode),
-		IDSessions:             make(map[string]fosite.Requester),
-		AccessTokens:           make(map[string]fosite.Requester),
+		IDSessions:             make(map[string]oauthkit.Requester),
+		AccessTokens:           make(map[string]oauthkit.Requester),
 		RefreshTokens:          make(map[string]StoreRefreshToken),
-		DeviceAuths:            make(map[string]fosite.DeviceRequester),
-		PKCES:                  make(map[string]fosite.Requester),
+		DeviceAuths:            make(map[string]oauthkit.DeviceRequester),
+		PKCES:                  make(map[string]oauthkit.Requester),
 		Users:                  make(map[string]MemoryUserRelation),
 		AccessTokenRequestIDs:  make(map[string]string),
 		RefreshTokenRequestIDs: make(map[string]string),
@@ -92,26 +92,26 @@ func NewMemoryStore() *MemoryStore {
 		UserCodesRequestIDs:    make(map[string]string),
 		BlacklistedJTIs:        make(map[string]time.Time),
 		IssuerPublicKeys:       make(map[string]IssuerPublicKeys),
-		PARSessions:            make(map[string]fosite.AuthorizeRequester),
+		PARSessions:            make(map[string]oauthkit.AuthorizeRequester),
 	}
 }
 
 type StoreAuthorizeCode struct {
 	active bool
-	fosite.Requester
+	oauthkit.Requester
 }
 
 type StoreRefreshToken struct {
 	active               bool
 	accessTokenSignature string
-	fosite.Requester
+	oauthkit.Requester
 }
 
 func NewExampleStore() *MemoryStore {
 	return &MemoryStore{
-		IDSessions: make(map[string]fosite.Requester),
-		Clients: map[string]fosite.Client{
-			"my-client": &fosite.DefaultClient{
+		IDSessions: make(map[string]oauthkit.Requester),
+		Clients: map[string]oauthkit.Client{
+			"my-client": &oauthkit.DefaultClient{
 				ID:             "my-client",
 				Secret:         []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`),            // = "foobar"
 				RotatedSecrets: [][]byte{[]byte(`$2y$10$X51gLxUQJ.hGw1epgHTE5u0bt64xM0COU7K9iAp.OFg8p2pUd.1zC `)}, // = "foobaz",
@@ -120,8 +120,8 @@ func NewExampleStore() *MemoryStore {
 				GrantTypes:     []string{"implicit", "refresh_token", "authorization_code", "password", "client_credentials"},
 				Scopes:         []string{"fosite", "openid", "photos", "offline"},
 			},
-			"custom-lifespan-client": &fosite.DefaultClientWithCustomTokenLifespans{
-				DefaultClient: &fosite.DefaultClient{
+			"custom-lifespan-client": &oauthkit.DefaultClientWithCustomTokenLifespans{
+				DefaultClient: &oauthkit.DefaultClient{
 					ID:             "custom-lifespan-client",
 					Secret:         []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`),            // = "foobar"
 					RotatedSecrets: [][]byte{[]byte(`$2y$10$X51gLxUQJ.hGw1epgHTE5u0bt64xM0COU7K9iAp.OFg8p2pUd.1zC `)}, // = "foobaz",
@@ -132,7 +132,7 @@ func NewExampleStore() *MemoryStore {
 				},
 				TokenLifespans: &internal.TestLifespans,
 			},
-			"encoded:client": &fosite.DefaultClient{
+			"encoded:client": &oauthkit.DefaultClient{
 				ID:             "encoded:client",
 				Secret:         []byte(`$2a$10$A7M8b65dSSKGHF0H2sNkn.9Z0hT8U1Nv6OWPV3teUUaczXkVkxuDS`), // = "encoded&password"
 				RotatedSecrets: nil,
@@ -151,20 +151,20 @@ func NewExampleStore() *MemoryStore {
 			},
 		},
 		AuthorizeCodes:         map[string]StoreAuthorizeCode{},
-		AccessTokens:           map[string]fosite.Requester{},
+		AccessTokens:           map[string]oauthkit.Requester{},
 		RefreshTokens:          map[string]StoreRefreshToken{},
-		PKCES:                  map[string]fosite.Requester{},
-		DeviceAuths:            make(map[string]fosite.DeviceRequester),
+		PKCES:                  map[string]oauthkit.Requester{},
+		DeviceAuths:            make(map[string]oauthkit.DeviceRequester),
 		AccessTokenRequestIDs:  map[string]string{},
 		RefreshTokenRequestIDs: map[string]string{},
 		DeviceCodesRequestIDs:  make(map[string]DeviceAuthPair),
 		UserCodesRequestIDs:    make(map[string]string),
 		IssuerPublicKeys:       map[string]IssuerPublicKeys{},
-		PARSessions:            map[string]fosite.AuthorizeRequester{},
+		PARSessions:            map[string]oauthkit.AuthorizeRequester{},
 	}
 }
 
-func (s *MemoryStore) CreateOpenIDConnectSession(_ context.Context, authorizeCode string, requester fosite.Requester) error {
+func (s *MemoryStore) CreateOpenIDConnectSession(_ context.Context, authorizeCode string, requester oauthkit.Requester) error {
 	s.idSessionsMutex.Lock()
 	defer s.idSessionsMutex.Unlock()
 
@@ -172,13 +172,13 @@ func (s *MemoryStore) CreateOpenIDConnectSession(_ context.Context, authorizeCod
 	return nil
 }
 
-func (s *MemoryStore) GetOpenIDConnectSession(_ context.Context, authorizeCode string, requester fosite.Requester) (fosite.Requester, error) {
+func (s *MemoryStore) GetOpenIDConnectSession(_ context.Context, authorizeCode string, requester oauthkit.Requester) (oauthkit.Requester, error) {
 	s.idSessionsMutex.RLock()
 	defer s.idSessionsMutex.RUnlock()
 
 	cl, ok := s.IDSessions[authorizeCode]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	return cl, nil
 }
@@ -191,29 +191,29 @@ func (s *MemoryStore) DeleteOpenIDConnectSession(_ context.Context, authorizeCod
 	return nil
 }
 
-func (s *MemoryStore) GetClient(_ context.Context, id string) (fosite.Client, error) {
+func (s *MemoryStore) GetClient(_ context.Context, id string) (oauthkit.Client, error) {
 	s.clientsMutex.RLock()
 	defer s.clientsMutex.RUnlock()
 
 	cl, ok := s.Clients[id]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	return cl, nil
 }
 
-func (s *MemoryStore) SetTokenLifespans(clientID string, lifespans *fosite.ClientLifespanConfig) error {
+func (s *MemoryStore) SetTokenLifespans(clientID string, lifespans *oauthkit.ClientLifespanConfig) error {
 	s.clientsMutex.RLock()
 	defer s.clientsMutex.RUnlock()
 
 	if client, ok := s.Clients[clientID]; ok {
-		if clc, ok := client.(*fosite.DefaultClientWithCustomTokenLifespans); ok {
+		if clc, ok := client.(*oauthkit.DefaultClientWithCustomTokenLifespans); ok {
 			clc.SetTokenLifespans(lifespans)
 			return nil
 		}
-		return fosite.ErrorToRFC6749Error(errors.New("failed to set token lifespans due to failed client type assertion"))
+		return oauthkit.ErrorToRFC6749Error(errors.New("failed to set token lifespans due to failed client type assertion"))
 	}
-	return fosite.ErrNotFound
+	return oauthkit.ErrNotFound
 }
 
 func (s *MemoryStore) ClientAssertionJWTValid(_ context.Context, jti string) error {
@@ -221,7 +221,7 @@ func (s *MemoryStore) ClientAssertionJWTValid(_ context.Context, jti string) err
 	defer s.blacklistedJTIsMutex.RUnlock()
 
 	if exp, exists := s.BlacklistedJTIs[jti]; exists && exp.After(time.Now()) {
-		return fosite.ErrJTIKnown
+		return oauthkit.ErrJTIKnown
 	}
 
 	return nil
@@ -239,14 +239,14 @@ func (s *MemoryStore) SetClientAssertionJWT(_ context.Context, jti string, exp t
 	}
 
 	if _, exists := s.BlacklistedJTIs[jti]; exists {
-		return fosite.ErrJTIKnown
+		return oauthkit.ErrJTIKnown
 	}
 
 	s.BlacklistedJTIs[jti] = exp
 	return nil
 }
 
-func (s *MemoryStore) CreateAuthorizeCodeSession(_ context.Context, code string, req fosite.Requester) error {
+func (s *MemoryStore) CreateAuthorizeCodeSession(_ context.Context, code string, req oauthkit.Requester) error {
 	s.authorizeCodesMutex.Lock()
 	defer s.authorizeCodesMutex.Unlock()
 
@@ -254,16 +254,16 @@ func (s *MemoryStore) CreateAuthorizeCodeSession(_ context.Context, code string,
 	return nil
 }
 
-func (s *MemoryStore) GetAuthorizeCodeSession(_ context.Context, code string, _ fosite.Session) (fosite.Requester, error) {
+func (s *MemoryStore) GetAuthorizeCodeSession(_ context.Context, code string, _ oauthkit.Session) (oauthkit.Requester, error) {
 	s.authorizeCodesMutex.RLock()
 	defer s.authorizeCodesMutex.RUnlock()
 
 	rel, ok := s.AuthorizeCodes[code]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	if !rel.active {
-		return rel, fosite.ErrInvalidatedAuthorizeCode
+		return rel, oauthkit.ErrInvalidatedAuthorizeCode
 	}
 
 	return rel.Requester, nil
@@ -275,14 +275,14 @@ func (s *MemoryStore) InvalidateAuthorizeCodeSession(ctx context.Context, code s
 
 	rel, ok := s.AuthorizeCodes[code]
 	if !ok {
-		return fosite.ErrNotFound
+		return oauthkit.ErrNotFound
 	}
 	rel.active = false
 	s.AuthorizeCodes[code] = rel
 	return nil
 }
 
-func (s *MemoryStore) CreatePKCERequestSession(_ context.Context, code string, req fosite.Requester) error {
+func (s *MemoryStore) CreatePKCERequestSession(_ context.Context, code string, req oauthkit.Requester) error {
 	s.pkcesMutex.Lock()
 	defer s.pkcesMutex.Unlock()
 
@@ -290,13 +290,13 @@ func (s *MemoryStore) CreatePKCERequestSession(_ context.Context, code string, r
 	return nil
 }
 
-func (s *MemoryStore) GetPKCERequestSession(_ context.Context, code string, _ fosite.Session) (fosite.Requester, error) {
+func (s *MemoryStore) GetPKCERequestSession(_ context.Context, code string, _ oauthkit.Session) (oauthkit.Requester, error) {
 	s.pkcesMutex.RLock()
 	defer s.pkcesMutex.RUnlock()
 
 	rel, ok := s.PKCES[code]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	return rel, nil
 }
@@ -309,7 +309,7 @@ func (s *MemoryStore) DeletePKCERequestSession(_ context.Context, code string) e
 	return nil
 }
 
-func (s *MemoryStore) CreateAccessTokenSession(_ context.Context, signature string, req fosite.Requester) error {
+func (s *MemoryStore) CreateAccessTokenSession(_ context.Context, signature string, req oauthkit.Requester) error {
 	// We first lock accessTokenRequestIDsMutex and then accessTokensMutex because this is the same order
 	// locking happens in RevokeAccessToken and using the same order prevents deadlocks.
 	s.accessTokenRequestIDsMutex.Lock()
@@ -322,13 +322,13 @@ func (s *MemoryStore) CreateAccessTokenSession(_ context.Context, signature stri
 	return nil
 }
 
-func (s *MemoryStore) GetAccessTokenSession(_ context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
+func (s *MemoryStore) GetAccessTokenSession(_ context.Context, signature string, _ oauthkit.Session) (oauthkit.Requester, error) {
 	s.accessTokensMutex.RLock()
 	defer s.accessTokensMutex.RUnlock()
 
 	rel, ok := s.AccessTokens[signature]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	return rel, nil
 }
@@ -341,7 +341,7 @@ func (s *MemoryStore) DeleteAccessTokenSession(_ context.Context, signature stri
 	return nil
 }
 
-func (s *MemoryStore) CreateRefreshTokenSession(_ context.Context, signature, accessTokenSignature string, req fosite.Requester) error {
+func (s *MemoryStore) CreateRefreshTokenSession(_ context.Context, signature, accessTokenSignature string, req oauthkit.Requester) error {
 	// We first lock refreshTokenRequestIDsMutex and then refreshTokensMutex because this is the same order
 	// locking happens in RevokeRefreshToken and using the same order prevents deadlocks.
 	s.refreshTokenRequestIDsMutex.Lock()
@@ -354,16 +354,16 @@ func (s *MemoryStore) CreateRefreshTokenSession(_ context.Context, signature, ac
 	return nil
 }
 
-func (s *MemoryStore) GetRefreshTokenSession(_ context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
+func (s *MemoryStore) GetRefreshTokenSession(_ context.Context, signature string, _ oauthkit.Session) (oauthkit.Requester, error) {
 	s.refreshTokensMutex.RLock()
 	defer s.refreshTokensMutex.RUnlock()
 
 	rel, ok := s.RefreshTokens[signature]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	if !rel.active {
-		return rel, fosite.ErrInactiveToken
+		return rel, oauthkit.ErrInactiveToken
 	}
 	return rel, nil
 }
@@ -382,10 +382,10 @@ func (s *MemoryStore) Authenticate(_ context.Context, name string, secret string
 
 	rel, ok := s.Users[name]
 	if !ok {
-		return "", fosite.ErrNotFound
+		return "", oauthkit.ErrNotFound
 	}
 	if rel.Password != secret {
-		return "", fosite.ErrNotFound.WithDebug("Invalid credentials")
+		return "", oauthkit.ErrNotFound.WithDebug("Invalid credentials")
 	}
 	return uuid.New().String(), nil
 }
@@ -401,7 +401,7 @@ func (s *MemoryStore) RevokeRefreshToken(ctx context.Context, requestID string) 
 	if signature, exists := s.RefreshTokenRequestIDs[requestID]; exists {
 		rel, ok := s.RefreshTokens[signature]
 		if !ok {
-			return fosite.ErrNotFound
+			return oauthkit.ErrNotFound
 		}
 		rel.active = false
 		s.RefreshTokens[signature] = rel
@@ -433,7 +433,7 @@ func (s *MemoryStore) GetPublicKey(ctx context.Context, issuer string, subject s
 		}
 	}
 
-	return nil, fosite.ErrNotFound
+	return nil, oauthkit.ErrNotFound
 }
 
 func (s *MemoryStore) GetPublicKeys(ctx context.Context, issuer string, subject string) (*jose.JSONWebKeySet, error) {
@@ -443,7 +443,7 @@ func (s *MemoryStore) GetPublicKeys(ctx context.Context, issuer string, subject 
 	if issuerKeys, ok := s.IssuerPublicKeys[issuer]; ok {
 		if subKeys, ok := issuerKeys.KeysBySub[subject]; ok {
 			if len(subKeys.Keys) == 0 {
-				return nil, fosite.ErrNotFound
+				return nil, oauthkit.ErrNotFound
 			}
 
 			keys := make([]jose.JSONWebKey, 0, len(subKeys.Keys))
@@ -455,7 +455,7 @@ func (s *MemoryStore) GetPublicKeys(ctx context.Context, issuer string, subject 
 		}
 	}
 
-	return nil, fosite.ErrNotFound
+	return nil, oauthkit.ErrNotFound
 }
 
 func (s *MemoryStore) GetPublicKeyScopes(ctx context.Context, issuer string, subject string, keyId string) ([]string, error) {
@@ -470,7 +470,7 @@ func (s *MemoryStore) GetPublicKeyScopes(ctx context.Context, issuer string, sub
 		}
 	}
 
-	return nil, fosite.ErrNotFound
+	return nil, oauthkit.ErrNotFound
 }
 
 func (s *MemoryStore) IsJWTUsed(ctx context.Context, jti string) (bool, error) {
@@ -487,7 +487,7 @@ func (s *MemoryStore) MarkJWTUsedForTime(ctx context.Context, jti string, exp ti
 }
 
 // CreatePARSession stores the pushed authorization request context. The requestURI is used to derive the key.
-func (s *MemoryStore) CreatePARSession(ctx context.Context, requestURI string, request fosite.AuthorizeRequester) error {
+func (s *MemoryStore) CreatePARSession(ctx context.Context, requestURI string, request oauthkit.AuthorizeRequester) error {
 	s.parSessionsMutex.Lock()
 	defer s.parSessionsMutex.Unlock()
 
@@ -497,13 +497,13 @@ func (s *MemoryStore) CreatePARSession(ctx context.Context, requestURI string, r
 
 // GetPARSession gets the push authorization request context. If the request is nil, a new request object
 // is created. Otherwise, the same object is updated.
-func (s *MemoryStore) GetPARSession(ctx context.Context, requestURI string) (fosite.AuthorizeRequester, error) {
+func (s *MemoryStore) GetPARSession(ctx context.Context, requestURI string) (oauthkit.AuthorizeRequester, error) {
 	s.parSessionsMutex.RLock()
 	defer s.parSessionsMutex.RUnlock()
 
 	r, ok := s.PARSessions[requestURI]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 
 	return r, nil
@@ -528,7 +528,7 @@ func (s *MemoryStore) RotateRefreshToken(ctx context.Context, requestID string, 
 }
 
 // CreateDeviceAuthSession stores the device auth session
-func (s *MemoryStore) CreateDeviceAuthSession(_ context.Context, deviceCodeSignature, userCodeSignature string, req fosite.DeviceRequester) error {
+func (s *MemoryStore) CreateDeviceAuthSession(_ context.Context, deviceCodeSignature, userCodeSignature string, req oauthkit.DeviceRequester) error {
 	s.deviceAuthsRequestIDsMutex.Lock()
 	defer s.deviceAuthsRequestIDsMutex.Unlock()
 	s.deviceAuthsMutex.Lock()
@@ -541,13 +541,13 @@ func (s *MemoryStore) CreateDeviceAuthSession(_ context.Context, deviceCodeSigna
 }
 
 // GetDeviceCodeSession gets the device code session
-func (s *MemoryStore) GetDeviceCodeSession(_ context.Context, signature string, _ fosite.Session) (fosite.DeviceRequester, error) {
+func (s *MemoryStore) GetDeviceCodeSession(_ context.Context, signature string, _ oauthkit.Session) (oauthkit.DeviceRequester, error) {
 	s.deviceAuthsMutex.RLock()
 	defer s.deviceAuthsMutex.RUnlock()
 
 	rel, ok := s.DeviceAuths[signature]
 	if !ok {
-		return nil, fosite.ErrNotFound
+		return nil, oauthkit.ErrNotFound
 	}
 	return rel, nil
 }

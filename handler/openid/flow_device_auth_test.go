@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit/internal"
 	gomock "go.uber.org/mock/gomock"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/rfc8628"
-	"github.com/ory/fosite/token/hmac"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/rfc8628"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 func TestDeviceAuth_HandleDeviceEndpointRequest(t *testing.T) {
@@ -25,8 +25,8 @@ func TestDeviceAuth_HandleDeviceEndpointRequest(t *testing.T) {
 	defer ctrl.Finish()
 	store := internal.NewMockOpenIDConnectRequestStorage(ctrl)
 
-	config := &fosite.Config{
-		MinParameterEntropy:       fosite.MinParameterEntropy,
+	config := &oauthkit.Config{
+		MinParameterEntropy:       oauthkit.MinParameterEntropy,
 		DeviceAndUserCodeLifespan: time.Hour * 24,
 	}
 
@@ -39,7 +39,7 @@ func TestDeviceAuth_HandleDeviceEndpointRequest(t *testing.T) {
 	h := OpenIDConnectDeviceHandler{
 		OpenIDConnectRequestStorage: store,
 		DeviceCodeStrategy: &rfc8628.DefaultDeviceStrategy{
-			Enigma: &hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobar")}},
+			Enigma: &hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobar")}},
 			Config: config,
 		},
 		Config: config,
@@ -58,32 +58,32 @@ func TestDeviceAuth_HandleDeviceEndpointRequest(t *testing.T) {
 		Headers: &jwt.Headers{},
 	}
 
-	client := &fosite.DefaultClient{
+	client := &oauthkit.DefaultClient{
 		ID:         "foo",
-		GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+		GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 	}
 
 	testCases := []struct {
 		description string
-		authreq     *fosite.DeviceRequest
-		authresp    *fosite.DeviceResponse
-		setup       func(authreq *fosite.DeviceRequest)
+		authreq     *oauthkit.DeviceRequest
+		authresp    *oauthkit.DeviceResponse
+		setup       func(authreq *oauthkit.DeviceRequest)
 		expectErr   error
 	}{
 		{
 			description: "should ignore because scope openid is not set",
-			authreq: &fosite.DeviceRequest{
-				Request: fosite.Request{
-					RequestedScope: fosite.Arguments{"email"},
+			authreq: &oauthkit.DeviceRequest{
+				Request: oauthkit.Request{
+					RequestedScope: oauthkit.Arguments{"email"},
 				},
 			},
 		},
 		{
 			description: "should ignore because client grant type is invalid",
-			authreq: &fosite.DeviceRequest{
-				Request: fosite.Request{
-					RequestedScope: fosite.Arguments{"openid", "email"},
-					Client: &fosite.DefaultClient{
+			authreq: &oauthkit.DeviceRequest{
+				Request: oauthkit.Request{
+					RequestedScope: oauthkit.Arguments{"openid", "email"},
+					Client: &oauthkit.DefaultClient{
 						GrantTypes: []string{"authorization_code"},
 					},
 				},
@@ -91,14 +91,14 @@ func TestDeviceAuth_HandleDeviceEndpointRequest(t *testing.T) {
 		},
 		{
 			description: "should pass",
-			authreq: &fosite.DeviceRequest{
-				Request: fosite.Request{
-					RequestedScope: fosite.Arguments{"openid", "email"},
+			authreq: &oauthkit.DeviceRequest{
+				Request: oauthkit.Request{
+					RequestedScope: oauthkit.Arguments{"openid", "email"},
 					Client:         client,
 					Session:        session,
 				},
 			},
-			authresp: &fosite.DeviceResponse{
+			authresp: &oauthkit.DeviceResponse{
 				DeviceCode: "device_code",
 			},
 		},

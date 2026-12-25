@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite_test
+package oauthkit_test
 
 import (
 	"context"
@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	. "github.com/ory/fosite"
-	. "github.com/ory/fosite/internal"
+	. "github.com/opensecurity-dev/oauthkit"
+	. "github.com/opensecurity-dev/oauthkit/internal"
 )
 
 // Should pass

@@ -9,8 +9,8 @@ import (
 
 	"github.com/ory/x/errorsx"
 
-	"github.com/ory/fosite"
-	enigma "github.com/ory/fosite/token/hmac"
+	"github.com/opensecurity-dev/oauthkit"
+	enigma "github.com/opensecurity-dev/oauthkit/token/hmac"
 )
 
 var _ CoreStrategy = (*HMACSHAStrategyUnPrefixed)(nil)
@@ -40,7 +40,7 @@ func (h *HMACSHAStrategyUnPrefixed) AuthorizeCodeSignature(ctx context.Context, 
 	return h.Enigma.Signature(token)
 }
 
-func (h *HMACSHAStrategyUnPrefixed) GenerateAccessToken(ctx context.Context, _ fosite.Requester) (token string, signature string, err error) {
+func (h *HMACSHAStrategyUnPrefixed) GenerateAccessToken(ctx context.Context, _ oauthkit.Requester) (token string, signature string, err error) {
 	token, sig, err := h.Enigma.Generate(ctx)
 	if err != nil {
 		return "", "", err
@@ -49,20 +49,20 @@ func (h *HMACSHAStrategyUnPrefixed) GenerateAccessToken(ctx context.Context, _ f
 	return token, sig, nil
 }
 
-func (h *HMACSHAStrategyUnPrefixed) ValidateAccessToken(ctx context.Context, r fosite.Requester, token string) (err error) {
-	var exp = r.GetSession().GetExpiresAt(fosite.AccessToken)
+func (h *HMACSHAStrategyUnPrefixed) ValidateAccessToken(ctx context.Context, r oauthkit.Requester, token string) (err error) {
+	var exp = r.GetSession().GetExpiresAt(oauthkit.AccessToken)
 	if exp.IsZero() && r.GetRequestedAt().Add(h.Config.GetAccessTokenLifespan(ctx)).Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrTokenExpired.WithHintf("Access token expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetAccessTokenLifespan(ctx))))
+		return errorsx.WithStack(oauthkit.ErrTokenExpired.WithHintf("Access token expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetAccessTokenLifespan(ctx))))
 	}
 
 	if !exp.IsZero() && exp.Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrTokenExpired.WithHintf("Access token expired at '%s'.", exp))
+		return errorsx.WithStack(oauthkit.ErrTokenExpired.WithHintf("Access token expired at '%s'.", exp))
 	}
 
 	return h.Enigma.Validate(ctx, token)
 }
 
-func (h *HMACSHAStrategyUnPrefixed) GenerateRefreshToken(ctx context.Context, _ fosite.Requester) (token string, signature string, err error) {
+func (h *HMACSHAStrategyUnPrefixed) GenerateRefreshToken(ctx context.Context, _ oauthkit.Requester) (token string, signature string, err error) {
 	token, sig, err := h.Enigma.Generate(ctx)
 	if err != nil {
 		return "", "", err
@@ -71,21 +71,21 @@ func (h *HMACSHAStrategyUnPrefixed) GenerateRefreshToken(ctx context.Context, _ 
 	return token, sig, nil
 }
 
-func (h *HMACSHAStrategyUnPrefixed) ValidateRefreshToken(ctx context.Context, r fosite.Requester, token string) (err error) {
-	var exp = r.GetSession().GetExpiresAt(fosite.RefreshToken)
+func (h *HMACSHAStrategyUnPrefixed) ValidateRefreshToken(ctx context.Context, r oauthkit.Requester, token string) (err error) {
+	var exp = r.GetSession().GetExpiresAt(oauthkit.RefreshToken)
 	if exp.IsZero() {
 		// Unlimited lifetime
 		return h.Enigma.Validate(ctx, token)
 	}
 
 	if !exp.IsZero() && exp.Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrTokenExpired.WithHintf("Refresh token expired at '%s'.", exp))
+		return errorsx.WithStack(oauthkit.ErrTokenExpired.WithHintf("Refresh token expired at '%s'.", exp))
 	}
 
 	return h.Enigma.Validate(ctx, token)
 }
 
-func (h *HMACSHAStrategyUnPrefixed) GenerateAuthorizeCode(ctx context.Context, _ fosite.Requester) (token string, signature string, err error) {
+func (h *HMACSHAStrategyUnPrefixed) GenerateAuthorizeCode(ctx context.Context, _ oauthkit.Requester) (token string, signature string, err error) {
 	token, sig, err := h.Enigma.Generate(ctx)
 	if err != nil {
 		return "", "", err
@@ -94,14 +94,14 @@ func (h *HMACSHAStrategyUnPrefixed) GenerateAuthorizeCode(ctx context.Context, _
 	return token, sig, nil
 }
 
-func (h *HMACSHAStrategyUnPrefixed) ValidateAuthorizeCode(ctx context.Context, r fosite.Requester, token string) (err error) {
-	var exp = r.GetSession().GetExpiresAt(fosite.AuthorizeCode)
+func (h *HMACSHAStrategyUnPrefixed) ValidateAuthorizeCode(ctx context.Context, r oauthkit.Requester, token string) (err error) {
+	var exp = r.GetSession().GetExpiresAt(oauthkit.AuthorizeCode)
 	if exp.IsZero() && r.GetRequestedAt().Add(h.Config.GetAuthorizeCodeLifespan(ctx)).Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrTokenExpired.WithHintf("Authorize code expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetAuthorizeCodeLifespan(ctx))))
+		return errorsx.WithStack(oauthkit.ErrTokenExpired.WithHintf("Authorize code expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetAuthorizeCodeLifespan(ctx))))
 	}
 
 	if !exp.IsZero() && exp.Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrTokenExpired.WithHintf("Authorize code expired at '%s'.", exp))
+		return errorsx.WithStack(oauthkit.ErrTokenExpired.WithHintf("Authorize code expired at '%s'.", exp))
 	}
 
 	return h.Enigma.Validate(ctx, token)

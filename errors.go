@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite
+package oauthkit
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/text/language"
 
-	"github.com/ory/fosite/i18n"
+	"github.com/opensecurity-dev/oauthkit/i18n"
 	"github.com/ory/x/errorsx"
 
 	"github.com/pkg/errors"

@@ -12,17 +12,17 @@ import (
 
 	"github.com/ory/x/randx"
 
-	"github.com/ory/fosite"
-	enigma "github.com/ory/fosite/token/hmac"
+	"github.com/opensecurity-dev/oauthkit"
+	enigma "github.com/opensecurity-dev/oauthkit/token/hmac"
 )
 
 // DefaultDeviceStrategy implements the default device strategy
 type DefaultDeviceStrategy struct {
 	Enigma *enigma.HMACStrategy
 	Config interface {
-		fosite.DeviceProvider
-		fosite.DeviceAndUserCodeLifespanProvider
-		fosite.UserCodeProvider
+		oauthkit.DeviceProvider
+		oauthkit.DeviceAndUserCodeLifespanProvider
+		oauthkit.UserCodeProvider
 	}
 }
 
@@ -51,13 +51,13 @@ func (h *DefaultDeviceStrategy) UserCodeSignature(ctx context.Context, token str
 // This function only checks if the device request session is active as we cannot verify the authenticity of the token.
 // Unlike other tokens, the user_code is of limited length, which means that we cannot include the HMAC signature in the token itself.
 // The only way to check the validity of the user_code is to check if its signature is stored in storage.
-func (h *DefaultDeviceStrategy) ValidateUserCode(ctx context.Context, r fosite.DeviceRequester, code string) error {
-	exp := r.GetSession().GetExpiresAt(fosite.UserCode)
+func (h *DefaultDeviceStrategy) ValidateUserCode(ctx context.Context, r oauthkit.DeviceRequester, code string) error {
+	exp := r.GetSession().GetExpiresAt(oauthkit.UserCode)
 	if exp.IsZero() && r.GetRequestedAt().Add(h.Config.GetDeviceAndUserCodeLifespan(ctx)).Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrDeviceExpiredToken.WithHintf("User code expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetDeviceAndUserCodeLifespan(ctx))))
+		return errorsx.WithStack(oauthkit.ErrDeviceExpiredToken.WithHintf("User code expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetDeviceAndUserCodeLifespan(ctx))))
 	}
 	if !exp.IsZero() && exp.Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrDeviceExpiredToken.WithHintf("User code expired at '%s'.", exp))
+		return errorsx.WithStack(oauthkit.ErrDeviceExpiredToken.WithHintf("User code expired at '%s'.", exp))
 	}
 	return nil
 }
@@ -78,14 +78,14 @@ func (h *DefaultDeviceStrategy) DeviceCodeSignature(ctx context.Context, token s
 }
 
 // ValidateDeviceCode validates a device_code
-func (h *DefaultDeviceStrategy) ValidateDeviceCode(ctx context.Context, r fosite.DeviceRequester, code string) error {
-	exp := r.GetSession().GetExpiresAt(fosite.DeviceCode)
+func (h *DefaultDeviceStrategy) ValidateDeviceCode(ctx context.Context, r oauthkit.DeviceRequester, code string) error {
+	exp := r.GetSession().GetExpiresAt(oauthkit.DeviceCode)
 	if exp.IsZero() && r.GetRequestedAt().Add(h.Config.GetDeviceAndUserCodeLifespan(ctx)).Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrDeviceExpiredToken.WithHintf("Device code expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetDeviceAndUserCodeLifespan(ctx))))
+		return errorsx.WithStack(oauthkit.ErrDeviceExpiredToken.WithHintf("Device code expired at '%s'.", r.GetRequestedAt().Add(h.Config.GetDeviceAndUserCodeLifespan(ctx))))
 	}
 
 	if !exp.IsZero() && exp.Before(time.Now().UTC()) {
-		return errorsx.WithStack(fosite.ErrDeviceExpiredToken.WithHintf("Device code expired at '%s'.", exp))
+		return errorsx.WithStack(oauthkit.ErrDeviceExpiredToken.WithHintf("Device code expired at '%s'.", exp))
 	}
 
 	return h.Enigma.Validate(ctx, strings.TrimPrefix(code, "ory_dc_"))

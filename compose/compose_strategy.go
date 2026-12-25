@@ -6,12 +6,12 @@ package compose
 import (
 	"context"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/handler/rfc8628"
-	"github.com/ory/fosite/token/hmac"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/handler/rfc8628"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 type CommonStrategy struct {
@@ -22,21 +22,21 @@ type CommonStrategy struct {
 }
 
 type HMACSHAStrategyConfigurator interface {
-	fosite.AccessTokenLifespanProvider
-	fosite.RefreshTokenLifespanProvider
-	fosite.AuthorizeCodeLifespanProvider
-	fosite.TokenEntropyProvider
-	fosite.GlobalSecretProvider
-	fosite.RotatedGlobalSecretsProvider
-	fosite.HMACHashingProvider
-	fosite.DeviceAndUserCodeLifespanProvider
+	oauthkit.AccessTokenLifespanProvider
+	oauthkit.RefreshTokenLifespanProvider
+	oauthkit.AuthorizeCodeLifespanProvider
+	oauthkit.TokenEntropyProvider
+	oauthkit.GlobalSecretProvider
+	oauthkit.RotatedGlobalSecretsProvider
+	oauthkit.HMACHashingProvider
+	oauthkit.DeviceAndUserCodeLifespanProvider
 }
 
 func NewOAuth2HMACStrategy(config HMACSHAStrategyConfigurator) *oauth2.HMACSHAStrategy {
 	return oauth2.NewHMACSHAStrategy(&hmac.HMACStrategy{Config: config}, config)
 }
 
-func NewOAuth2JWTStrategy(keyGetter func(context.Context) (interface{}, error), strategy oauth2.CoreStrategy, config fosite.Configurator) *oauth2.DefaultJWTStrategy {
+func NewOAuth2JWTStrategy(keyGetter func(context.Context) (interface{}, error), strategy oauth2.CoreStrategy, config oauthkit.Configurator) *oauth2.DefaultJWTStrategy {
 	return &oauth2.DefaultJWTStrategy{
 		Signer:          &jwt.DefaultSigner{GetPrivateKey: keyGetter},
 		HMACSHAStrategy: strategy,
@@ -44,7 +44,7 @@ func NewOAuth2JWTStrategy(keyGetter func(context.Context) (interface{}, error), 
 	}
 }
 
-func NewOpenIDConnectStrategy(keyGetter func(context.Context) (interface{}, error), config fosite.Configurator) *openid.DefaultStrategy {
+func NewOpenIDConnectStrategy(keyGetter func(context.Context) (interface{}, error), config oauthkit.Configurator) *openid.DefaultStrategy {
 	return &openid.DefaultStrategy{
 		Signer: &jwt.DefaultSigner{GetPrivateKey: keyGetter},
 		Config: config,
@@ -52,7 +52,7 @@ func NewOpenIDConnectStrategy(keyGetter func(context.Context) (interface{}, erro
 }
 
 // Create a new device strategy
-func NewDeviceStrategy(config fosite.Configurator) *rfc8628.DefaultDeviceStrategy {
+func NewDeviceStrategy(config oauthkit.Configurator) *rfc8628.DefaultDeviceStrategy {
 	return &rfc8628.DefaultDeviceStrategy{
 		Enigma: &hmac.HMACStrategy{Config: config},
 		Config: config,

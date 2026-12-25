@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 	"github.com/ory/x/errorsx"
 	"github.com/pkg/errors"
 )
@@ -22,13 +22,13 @@ type DeviceAuthHandler struct {
 	Storage  RFC8628CoreStorage
 	Strategy RFC8628CodeStrategy
 	Config   interface {
-		fosite.DeviceProvider
-		fosite.DeviceAndUserCodeLifespanProvider
+		oauthkit.DeviceProvider
+		oauthkit.DeviceAndUserCodeLifespanProvider
 	}
 }
 
 // HandleDeviceEndpointRequest implements https://tools.ietf.org/html/rfc8628#section-3.1
-func (d *DeviceAuthHandler) HandleDeviceEndpointRequest(ctx context.Context, dar fosite.DeviceRequester, resp fosite.DeviceResponder) error {
+func (d *DeviceAuthHandler) HandleDeviceEndpointRequest(ctx context.Context, dar oauthkit.DeviceRequester, resp oauthkit.DeviceResponder) error {
 	var err error
 
 	deviceCode, userCode, err := d.handleDeviceAuthSession(ctx, dar)
@@ -41,21 +41,21 @@ func (d *DeviceAuthHandler) HandleDeviceEndpointRequest(ctx context.Context, dar
 	resp.SetUserCode(userCode)
 	resp.SetVerificationURI(d.Config.GetDeviceVerificationURL(ctx))
 	resp.SetVerificationURIComplete(d.Config.GetDeviceVerificationURL(ctx) + "?user_code=" + userCode)
-	resp.SetExpiresIn(int64(time.Until(dar.GetSession().GetExpiresAt(fosite.UserCode)).Seconds()))
+	resp.SetExpiresIn(int64(time.Until(dar.GetSession().GetExpiresAt(oauthkit.UserCode)).Seconds()))
 	resp.SetInterval(int(d.Config.GetDeviceAuthTokenPollingInterval(ctx).Seconds()))
 	return nil
 }
 
-func (d *DeviceAuthHandler) handleDeviceAuthSession(ctx context.Context, dar fosite.DeviceRequester) (string, string, error) {
+func (d *DeviceAuthHandler) handleDeviceAuthSession(ctx context.Context, dar oauthkit.DeviceRequester) (string, string, error) {
 	var userCode, userCodeSignature string
 
 	deviceCode, deviceCodeSignature, err := d.Strategy.GenerateDeviceCode(ctx)
 	if err != nil {
-		return "", "", errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+		return "", "", errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 	}
 
-	dar.GetSession().SetExpiresAt(fosite.UserCode, time.Now().UTC().Add(d.Config.GetDeviceAndUserCodeLifespan(ctx)).Round(time.Second))
-	dar.GetSession().SetExpiresAt(fosite.DeviceCode, time.Now().UTC().Add(d.Config.GetDeviceAndUserCodeLifespan(ctx)).Round(time.Second))
+	dar.GetSession().SetExpiresAt(oauthkit.UserCode, time.Now().UTC().Add(d.Config.GetDeviceAndUserCodeLifespan(ctx)).Round(time.Second))
+	dar.GetSession().SetExpiresAt(oauthkit.DeviceCode, time.Now().UTC().Add(d.Config.GetDeviceAndUserCodeLifespan(ctx)).Round(time.Second))
 	// Note: the retries are added here because we need to ensure uniqueness of user codes.
 	// The chances of duplicates should however be diminishing, because they are the same
 	// chance an attacker will be able to hit a valid code with few guesses. However, as
@@ -65,21 +65,21 @@ func (d *DeviceAuthHandler) handleDeviceAuthSession(ctx context.Context, dar fos
 	for i := 0; i < MaxAttempts; i++ {
 		userCode, userCodeSignature, err = d.Strategy.GenerateUserCode(ctx)
 		if err != nil {
-			return "", "", errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+			return "", "", errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 		}
 
-		err = d.Storage.CreateDeviceAuthSession(ctx, deviceCodeSignature, userCodeSignature, dar.Sanitize(nil).(fosite.DeviceRequester))
+		err = d.Storage.CreateDeviceAuthSession(ctx, deviceCodeSignature, userCodeSignature, dar.Sanitize(nil).(oauthkit.DeviceRequester))
 		if err == nil {
 			break
 		}
-		if !errors.Is(err, fosite.ErrExistingUserCodeSignature) {
-			return "", "", errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+		if !errors.Is(err, oauthkit.ErrExistingUserCodeSignature) {
+			return "", "", errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 		}
 	}
 
 	if err != nil {
 		errMsg := fmt.Sprintf("Exceeded user-code generation max attempts %v: %s", MaxAttempts, err.Error())
-		return "", "", errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(errMsg))
+		return "", "", errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(errMsg))
 	}
 	return deviceCode, userCode, nil
 }

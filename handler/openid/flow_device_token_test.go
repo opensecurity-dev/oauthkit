@@ -14,28 +14,28 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite/handler/rfc8628"
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/token/hmac"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit/handler/rfc8628"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 	gomock "go.uber.org/mock/gomock"
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 )
 
 func TestDeviceToken_HandleTokenEndpointRequest(t *testing.T) {
 	h := OpenIDConnectDeviceHandler{
-		Config: &fosite.Config{},
+		Config: &oauthkit.Config{},
 	}
-	areq := fosite.NewAccessRequest(nil)
-	areq.Client = &fosite.DefaultClient{
-		ResponseTypes: fosite.Arguments{"code"},
+	areq := oauthkit.NewAccessRequest(nil)
+	areq.Client = &oauthkit.DefaultClient{
+		ResponseTypes: oauthkit.Arguments{"code"},
 	}
 
 	err := h.HandleTokenEndpointRequest(context.Background(), areq)
-	assert.EqualError(t, err, fosite.ErrUnknownRequest.Error())
+	assert.EqualError(t, err, oauthkit.ErrUnknownRequest.Error())
 }
 
 func TestDeviceToken_PopulateTokenEndpointResponse(t *testing.T) {
@@ -43,8 +43,8 @@ func TestDeviceToken_PopulateTokenEndpointResponse(t *testing.T) {
 	defer ctrl.Finish()
 	store := internal.NewMockOpenIDConnectRequestStorage(ctrl)
 
-	config := &fosite.Config{
-		MinParameterEntropy:       fosite.MinParameterEntropy,
+	config := &oauthkit.Config{
+		MinParameterEntropy:       oauthkit.MinParameterEntropy,
 		DeviceAndUserCodeLifespan: time.Hour * 24,
 		IDTokenLifespan:           time.Hour * 24,
 	}
@@ -58,7 +58,7 @@ func TestDeviceToken_PopulateTokenEndpointResponse(t *testing.T) {
 	h := OpenIDConnectDeviceHandler{
 		OpenIDConnectRequestStorage: store,
 		DeviceCodeStrategy: &rfc8628.DefaultDeviceStrategy{
-			Enigma: &hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobar")}},
+			Enigma: &hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobar")}},
 			Config: config,
 		},
 		Config: config,
@@ -77,150 +77,150 @@ func TestDeviceToken_PopulateTokenEndpointResponse(t *testing.T) {
 		Headers: &jwt.Headers{},
 	}
 
-	client := &fosite.DefaultClient{
+	client := &oauthkit.DefaultClient{
 		ID:         "foo",
-		GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+		GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 	}
 
 	testCases := []struct {
 		description string
-		areq        *fosite.AccessRequest
-		aresp       *fosite.AccessResponse
-		setup       func(areq *fosite.AccessRequest)
-		check       func(t *testing.T, aresp *fosite.AccessResponse)
+		areq        *oauthkit.AccessRequest
+		aresp       *oauthkit.AccessResponse
+		setup       func(areq *oauthkit.AccessRequest)
+		check       func(t *testing.T, aresp *oauthkit.AccessResponse)
 		expectErr   error
 	}{
 		{
 			description: "should fail because the grant type is invalid",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"authorization_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"authorization_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			aresp:     fosite.NewAccessResponse(),
-			expectErr: fosite.ErrUnknownRequest,
+			aresp:     oauthkit.NewAccessResponse(),
+			expectErr: oauthkit.ErrUnknownRequest,
 		},
 		{
 			description: "should fail because session not found",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			aresp: fosite.NewAccessResponse(),
-			setup: func(areq *fosite.AccessRequest) {
+			aresp: oauthkit.NewAccessResponse(),
+			setup: func(areq *oauthkit.AccessRequest) {
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), gomock.Any(), areq).Return(nil, ErrNoSessionFound)
 			},
-			expectErr: fosite.ErrUnknownRequest,
+			expectErr: oauthkit.ErrUnknownRequest,
 		},
 		{
 			description: "should fail because session lookup fails",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			setup: func(areq *fosite.AccessRequest) {
+			setup: func(areq *oauthkit.AccessRequest) {
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), gomock.Any(), areq).Return(nil, errors.New(""))
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail because auth request grant scope is invalid",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			setup: func(areq *fosite.AccessRequest) {
-				authreq := &fosite.DeviceRequest{
-					Request: fosite.Request{
+			setup: func(areq *oauthkit.AccessRequest) {
+				authreq := &oauthkit.DeviceRequest{
+					Request: oauthkit.Request{
 						Client:       client,
-						GrantedScope: fosite.Arguments{"email"},
+						GrantedScope: oauthkit.Arguments{"email"},
 						Session:      session,
 					},
 				}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), gomock.Any(), areq).Return(authreq, nil)
 			},
-			expectErr: fosite.ErrMisconfiguration,
+			expectErr: oauthkit.ErrMisconfiguration,
 		},
 		{
 			description: "should fail because auth request is missing session",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			setup: func(areq *fosite.AccessRequest) {
-				authreq := &fosite.DeviceRequest{
-					Request: fosite.Request{
+			setup: func(areq *oauthkit.AccessRequest) {
+				authreq := &oauthkit.DeviceRequest{
+					Request: oauthkit.Request{
 						Client:       client,
-						GrantedScope: fosite.Arguments{"openid", "email"},
+						GrantedScope: oauthkit.Arguments{"openid", "email"},
 					},
 				}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), gomock.Any(), areq).Return(authreq, nil)
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail because auth request session is missing subject claims",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			setup: func(areq *fosite.AccessRequest) {
-				authreq := &fosite.DeviceRequest{
-					Request: fosite.Request{
+			setup: func(areq *oauthkit.AccessRequest) {
+				authreq := &oauthkit.DeviceRequest{
+					Request: oauthkit.Request{
 						Client:       client,
-						GrantedScope: fosite.Arguments{"openid", "email"},
+						GrantedScope: oauthkit.Arguments{"openid", "email"},
 						Session:      NewDefaultSession(),
 					},
 				}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), gomock.Any(), areq).Return(authreq, nil)
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should pass",
-			areq: &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq: &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Client:  client,
 					Form:    url.Values{"device_code": []string{"device_code"}},
 					Session: session,
 				},
 			},
-			setup: func(areq *fosite.AccessRequest) {
-				authreq := &fosite.DeviceRequest{
-					Request: fosite.Request{
+			setup: func(areq *oauthkit.AccessRequest) {
+				authreq := &oauthkit.DeviceRequest{
+					Request: oauthkit.Request{
 						Client:       client,
-						GrantedScope: fosite.Arguments{"openid", "email"},
+						GrantedScope: oauthkit.Arguments{"openid", "email"},
 						Session:      session,
 					},
 				}
 				store.EXPECT().GetOpenIDConnectSession(gomock.Any(), gomock.Any(), areq).Return(authreq, nil)
 				store.EXPECT().DeleteOpenIDConnectSession(gomock.Any(), gomock.Any()).Return(nil)
 			},
-			check: func(t *testing.T, aresp *fosite.AccessResponse) {
+			check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 				assert.NotEmpty(t, aresp.GetExtra("id_token"))
 
 				idToken, _ := aresp.GetExtra("id_token").(string)
@@ -244,7 +244,7 @@ func TestDeviceToken_PopulateTokenEndpointResponse(t *testing.T) {
 				testCase.setup(testCase.areq)
 			}
 
-			aresp := fosite.NewAccessResponse()
+			aresp := oauthkit.NewAccessResponse()
 			err := h.PopulateTokenEndpointResponse(context.Background(), testCase.areq, aresp)
 			if testCase.expectErr != nil {
 				require.EqualError(t, err, testCase.expectErr.Error(), "%+v", err)

@@ -9,14 +9,14 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGenerateFailsWithShortCredentials(t *testing.T) {
-	cg := HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foo")}}
+	cg := HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foo")}}
 	challenge, signature, err := cg.Generate(context.Background())
 	require.Error(t, err)
 	require.Empty(t, challenge)
@@ -25,7 +25,7 @@ func TestGenerateFailsWithShortCredentials(t *testing.T) {
 
 func TestGenerate(t *testing.T) {
 	ctx := context.Background()
-	config := &fosite.Config{
+	config := &oauthkit.Config{
 		GlobalSecret: []byte("1234567890123456789012345678901234567890"),
 	}
 	cg := HMACStrategy{Config: config}
@@ -47,7 +47,7 @@ func TestGenerate(t *testing.T) {
 
 			config.GlobalSecret = append([]byte("not"), config.GlobalSecret...)
 			err = cg.Validate(ctx, token)
-			assert.ErrorIs(t, err, fosite.ErrTokenSignatureMismatch)
+			assert.ErrorIs(t, err, oauthkit.ErrTokenSignatureMismatch)
 		})
 	}
 }
@@ -68,7 +68,7 @@ func TestSignature(t *testing.T) {
 
 func TestValidateSignatureRejects(t *testing.T) {
 	cg := HMACStrategy{
-		Config: &fosite.Config{GlobalSecret: []byte("1234567890123456789012345678901234567890")},
+		Config: &oauthkit.Config{GlobalSecret: []byte("1234567890123456789012345678901234567890")},
 	}
 	for k, c := range []string{
 		"",
@@ -79,19 +79,19 @@ func TestValidateSignatureRejects(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("case=%d", k), func(t *testing.T) {
 			err := cg.Validate(context.Background(), c)
-			assert.ErrorIs(t, err, fosite.ErrInvalidTokenFormat)
+			assert.ErrorIs(t, err, oauthkit.ErrInvalidTokenFormat)
 		})
 	}
 
 	err := cg.Validate(context.Background(), "foo.bar")
-	assert.ErrorIs(t, err, fosite.ErrTokenSignatureMismatch)
+	assert.ErrorIs(t, err, oauthkit.ErrTokenSignatureMismatch)
 }
 
 func TestValidateWithRotatedKey(t *testing.T) {
 	ctx := context.Background()
 	oldGlobalSecret := []byte("1234567890123456789012345678901234567890")
-	old := HMACStrategy{Config: &fosite.Config{GlobalSecret: oldGlobalSecret}}
-	now := HMACStrategy{Config: &fosite.Config{
+	old := HMACStrategy{Config: &oauthkit.Config{GlobalSecret: oldGlobalSecret}}
+	now := HMACStrategy{Config: &oauthkit.Config{
 		GlobalSecret: []byte("0000000090123456789012345678901234567890"),
 		RotatedGlobalSecrets: [][]byte{
 			[]byte("abcdefgh90123456789012345678901234567890"),
@@ -102,15 +102,15 @@ func TestValidateWithRotatedKey(t *testing.T) {
 	token, _, err := old.Generate(ctx)
 	require.NoError(t, err)
 
-	assert.ErrorIs(t, now.Validate(ctx, "thisisatoken.withaninvalidsignature"), fosite.ErrTokenSignatureMismatch)
+	assert.ErrorIs(t, now.Validate(ctx, "thisisatoken.withaninvalidsignature"), oauthkit.ErrTokenSignatureMismatch)
 	assert.NoError(t, now.Validate(ctx, token))
 }
 
 func TestValidateWithRotatedKeyInvalid(t *testing.T) {
 	ctx := context.Background()
 	oldGlobalSecret := []byte("1234567890123456789012345678901234567890")
-	old := HMACStrategy{Config: &fosite.Config{GlobalSecret: oldGlobalSecret}}
-	now := HMACStrategy{Config: &fosite.Config{
+	old := HMACStrategy{Config: &oauthkit.Config{GlobalSecret: oldGlobalSecret}}
+	now := HMACStrategy{Config: &oauthkit.Config{
 		GlobalSecret: []byte("0000000090123456789012345678901234567890"),
 		RotatedGlobalSecrets: [][]byte{
 			[]byte("abcdefgh90123456789012345678901"),
@@ -123,32 +123,32 @@ func TestValidateWithRotatedKeyInvalid(t *testing.T) {
 
 	require.EqualError(t, now.Validate(ctx, token), "secret for signing HMAC-SHA512/256 is expected to be 32 byte long, got 31 byte")
 
-	require.EqualError(t, (&HMACStrategy{Config: &fosite.Config{}}).Validate(ctx, token), "a secret for signing HMAC-SHA512/256 is expected to be defined, but none were")
+	require.EqualError(t, (&HMACStrategy{Config: &oauthkit.Config{}}).Validate(ctx, token), "a secret for signing HMAC-SHA512/256 is expected to be defined, but none were")
 }
 
 func TestCustomHMAC(t *testing.T) {
 	ctx := context.Background()
 	globalSecret := []byte("1234567890123456789012345678901234567890")
-	defaultHasher := HMACStrategy{Config: &fosite.Config{
+	defaultHasher := HMACStrategy{Config: &oauthkit.Config{
 		GlobalSecret: globalSecret,
 	}}
-	sha512Hasher := HMACStrategy{Config: &fosite.Config{
+	sha512Hasher := HMACStrategy{Config: &oauthkit.Config{
 		GlobalSecret: globalSecret,
 		HMACHasher:   sha512.New,
 	}}
 
 	token, _, err := defaultHasher.Generate(ctx)
 	require.NoError(t, err)
-	require.ErrorIs(t, sha512Hasher.Validate(ctx, token), fosite.ErrTokenSignatureMismatch)
+	require.ErrorIs(t, sha512Hasher.Validate(ctx, token), oauthkit.ErrTokenSignatureMismatch)
 
 	token512, _, err := sha512Hasher.Generate(ctx)
 	require.NoError(t, err)
 	require.NoError(t, sha512Hasher.Validate(ctx, token512))
-	require.ErrorIs(t, defaultHasher.Validate(ctx, token512), fosite.ErrTokenSignatureMismatch)
+	require.ErrorIs(t, defaultHasher.Validate(ctx, token512), oauthkit.ErrTokenSignatureMismatch)
 }
 
 func TestGenerateFromString(t *testing.T) {
-	cg := HMACStrategy{Config: &fosite.Config{
+	cg := HMACStrategy{Config: &oauthkit.Config{
 		GlobalSecret: []byte("1234567890123456789012345678901234567890")},
 	}
 	for _, c := range []struct {

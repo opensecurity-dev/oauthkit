@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 func TestRevokeToken(t *testing.T) {
@@ -30,37 +30,37 @@ func TestRevokeToken(t *testing.T) {
 	}
 
 	var token string
-	var tokenType fosite.TokenType
+	var tokenType oauthkit.TokenType
 
 	for k, c := range []struct {
 		description string
 		mock        func()
 		expectErr   error
-		client      fosite.Client
+		client      oauthkit.Client
 	}{
 		{
 			description: "should fail - token was issued to another client",
-			expectErr:   fosite.ErrUnauthorizedClient,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			expectErr:   oauthkit.ErrUnauthorizedClient,
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "foo"})
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "foo"})
 			},
 		},
 		{
 			description: "should pass - refresh token discovery first; refresh token found",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
 				ar.EXPECT().GetID()
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "bar"})
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "bar"})
 				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any())
 				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any())
 			},
@@ -68,14 +68,14 @@ func TestRevokeToken(t *testing.T) {
 		{
 			description: "should pass - access token discovery first; access token found",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.AccessToken
+				tokenType = oauthkit.AccessToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
 				ar.EXPECT().GetID()
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "bar"})
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "bar"})
 				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any())
 				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any())
 			},
@@ -83,17 +83,17 @@ func TestRevokeToken(t *testing.T) {
 		{
 			description: "should pass - refresh token discovery first; refresh token not found",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.AccessToken
+				tokenType = oauthkit.AccessToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
 				ar.EXPECT().GetID()
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "bar"})
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "bar"})
 				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any())
 				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any())
 			},
@@ -101,17 +101,17 @@ func TestRevokeToken(t *testing.T) {
 		{
 			description: "should pass - access token discovery first; access token not found",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
 				ar.EXPECT().GetID()
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "bar"})
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "bar"})
 				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any())
 				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any())
 			},
@@ -119,83 +119,83 @@ func TestRevokeToken(t *testing.T) {
 		{
 			description: "should pass - refresh token discovery first; both tokens not found",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 			},
 		},
 		{
 			description: "should pass - access token discovery first; both tokens not found",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.AccessToken
+				tokenType = oauthkit.AccessToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 			},
 		},
 		{
 
 			description: "should pass - refresh token discovery first; refresh token is inactive",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrInactiveToken)
+				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrInactiveToken)
 
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 			},
 		},
 		{
 			description: "should pass - access token discovery first; refresh token is inactive",
 			expectErr:   nil,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.AccessToken
+				tokenType = oauthkit.AccessToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrInactiveToken)
+				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrInactiveToken)
 			},
 		},
 		{
 			description: "should fail - store error for access token get",
-			expectErr:   fosite.ErrTemporarilyUnavailable,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			expectErr:   oauthkit.ErrTemporarilyUnavailable,
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.AccessToken
+				tokenType = oauthkit.AccessToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fmt.Errorf("random error"))
 
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 			},
 		},
 		{
 			description: "should fail - store error for refresh token get",
-			expectErr:   fosite.ErrTemporarilyUnavailable,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			expectErr:   oauthkit.ErrTemporarilyUnavailable,
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
-				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fosite.ErrNotFound)
+				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, oauthkit.ErrNotFound)
 
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, fmt.Errorf("random error"))
@@ -203,34 +203,34 @@ func TestRevokeToken(t *testing.T) {
 		},
 		{
 			description: "should fail - store error for access token revoke",
-			expectErr:   fosite.ErrTemporarilyUnavailable,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			expectErr:   oauthkit.ErrTemporarilyUnavailable,
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.AccessToken
+				tokenType = oauthkit.AccessToken
 				atStrat.EXPECT().AccessTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetAccessTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
 
 				ar.EXPECT().GetID()
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "bar"})
-				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any()).Return(fosite.ErrNotFound)
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "bar"})
+				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any()).Return(oauthkit.ErrNotFound)
 				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any()).Return(fmt.Errorf("random error"))
 			},
 		},
 		{
 			description: "should fail - store error for refresh token revoke",
-			expectErr:   fosite.ErrTemporarilyUnavailable,
-			client:      &fosite.DefaultClient{ID: "bar"},
+			expectErr:   oauthkit.ErrTemporarilyUnavailable,
+			client:      &oauthkit.DefaultClient{ID: "bar"},
 			mock: func() {
 				token = "foo"
-				tokenType = fosite.RefreshToken
+				tokenType = oauthkit.RefreshToken
 				rtStrat.EXPECT().RefreshTokenSignature(gomock.Any(), token)
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(ar, nil)
 
 				ar.EXPECT().GetID()
-				ar.EXPECT().GetClient().Return(&fosite.DefaultClient{ID: "bar"})
+				ar.EXPECT().GetClient().Return(&oauthkit.DefaultClient{ID: "bar"})
 				store.EXPECT().RevokeRefreshToken(gomock.Any(), gomock.Any()).Return(fmt.Errorf("random error"))
-				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any()).Return(fosite.ErrNotFound)
+				store.EXPECT().RevokeAccessToken(gomock.Any(), gomock.Any()).Return(oauthkit.ErrNotFound)
 			},
 		},
 	} {

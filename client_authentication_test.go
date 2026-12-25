@@ -1,7 +1,7 @@
 // Copyright © 2025 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-package fosite_test
+package oauthkit_test
 
 import (
 	"context"
@@ -18,17 +18,17 @@ import (
 
 	"github.com/hashicorp/go-retryablehttp"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/go-jose/go-jose/v3"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 
-	. "github.com/ory/fosite"
-	"github.com/ory/fosite/storage"
+	. "github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/storage"
 )
 
 func mustGenerateRSAAssertion(t *testing.T, claims jwt.MapClaims, key *rsa.PrivateKey, kid string) string {

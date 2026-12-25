@@ -13,10 +13,10 @@ import (
 
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit/internal"
 
-	"github.com/ory/fosite" //"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit" //"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/storage"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,71 +31,71 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 
 			var h AuthorizeExplicitGrantHandler
 			for _, c := range []struct {
-				areq        *fosite.AccessRequest
+				areq        *oauthkit.AccessRequest
 				description string
-				setup       func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config)
-				check       func(t *testing.T, aresp *fosite.AccessResponse)
+				setup       func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config)
+				check       func(t *testing.T, aresp *oauthkit.AccessResponse)
 				expectErr   error
 			}{
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"123"},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"123"},
 					},
 					description: "should fail because not responsible",
-					expectErr:   fosite.ErrUnknownRequest,
+					expectErr:   oauthkit.ErrUnknownRequest,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
 					description: "should fail because authcode not found",
-					setup: func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config) {
 						code, _, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form.Set("code", code)
 					},
-					expectErr: fosite.ErrServerError,
+					expectErr: oauthkit.ErrServerError,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{"code": []string{"foo.bar"}},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
 					description: "should fail because validation failed",
-					setup: func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config) {
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), "bar", areq))
 					},
-					expectErr: fosite.ErrInvalidRequest,
+					expectErr: oauthkit.ErrInvalidRequest,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code", "refresh_token"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code", "refresh_token"},
 							},
-							GrantedScope: fosite.Arguments{"foo", "offline"},
-							Session:      &fosite.DefaultSession{},
+							GrantedScope: oauthkit.Arguments{"foo", "offline"},
+							Session:      &oauthkit.DefaultSession{},
 							RequestedAt:  time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config) {
 						code, sig, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form.Add("code", code)
@@ -103,7 +103,7 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), sig, areq))
 					},
 					description: "should pass with offline scope and refresh token",
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.NotEmpty(t, aresp.GetExtra("refresh_token"))
@@ -112,19 +112,19 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 					},
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code", "refresh_token"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code", "refresh_token"},
 							},
-							GrantedScope: fosite.Arguments{"foo"},
-							Session:      &fosite.DefaultSession{},
+							GrantedScope: oauthkit.Arguments{"foo"},
+							Session:      &oauthkit.DefaultSession{},
 							RequestedAt:  time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config) {
 						config.RefreshTokenScopes = []string{}
 						code, sig, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
@@ -133,7 +133,7 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), sig, areq))
 					},
 					description: "should pass with refresh token always provided",
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.NotEmpty(t, aresp.GetExtra("refresh_token"))
@@ -142,19 +142,19 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 					},
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code"},
 							},
-							GrantedScope: fosite.Arguments{},
-							Session:      &fosite.DefaultSession{},
+							GrantedScope: oauthkit.Arguments{},
+							Session:      &oauthkit.DefaultSession{},
 							RequestedAt:  time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config) {
 						config.RefreshTokenScopes = []string{}
 						code, sig, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
@@ -163,7 +163,7 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), sig, areq))
 					},
 					description: "should pass with no refresh token",
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.Empty(t, aresp.GetExtra("refresh_token"))
@@ -172,19 +172,19 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 					},
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code"},
 							},
-							GrantedScope: fosite.Arguments{"foo"},
-							Session:      &fosite.DefaultSession{},
+							GrantedScope: oauthkit.Arguments{"foo"},
+							Session:      &oauthkit.DefaultSession{},
 							RequestedAt:  time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, config *oauthkit.Config) {
 						code, sig, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form.Add("code", code)
@@ -192,7 +192,7 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), sig, areq))
 					},
 					description: "should not have refresh token",
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.Empty(t, aresp.GetExtra("refresh_token"))
@@ -202,9 +202,9 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 				},
 			} {
 				t.Run("case="+c.description, func(t *testing.T) {
-					config := &fosite.Config{
-						ScopeStrategy:            fosite.HierarchicScopeStrategy,
-						AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+					config := &oauthkit.Config{
+						ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+						AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 						AccessTokenLifespan:      time.Minute,
 						RefreshTokenScopes:       []string{"offline"},
 					}
@@ -220,7 +220,7 @@ func TestAuthorizeCode_PopulateTokenEndpointResponse(t *testing.T) {
 						c.setup(t, c.areq, config)
 					}
 
-					aresp := fosite.NewAccessResponse()
+					aresp := oauthkit.NewAccessResponse()
 					err := h.PopulateTokenEndpointResponse(context.Background(), c.areq, aresp)
 
 					if c.expectErr != nil {
@@ -249,140 +249,140 @@ func TestAuthorizeCode_HandleTokenEndpointRequest(t *testing.T) {
 				CoreStorage:            store,
 				AuthorizeCodeStrategy:  hmacshaStrategy,
 				TokenRevocationStorage: store,
-				Config: &fosite.Config{
-					ScopeStrategy:            fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+				Config: &oauthkit.Config{
+					ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 					AuthorizeCodeLifespan:    time.Minute,
 				},
 			}
 			for i, c := range []struct {
-				areq        *fosite.AccessRequest
-				authreq     *fosite.AuthorizeRequest
+				areq        *oauthkit.AccessRequest
+				authreq     *oauthkit.AuthorizeRequest
 				description string
-				setup       func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest)
-				check       func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest)
+				setup       func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest)
+				check       func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest)
 				expectErr   error
 			}{
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"12345678"},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"12345678"},
 					},
 					description: "should fail because not responsible",
-					expectErr:   fosite.ErrUnknownRequest,
+					expectErr:   oauthkit.ErrUnknownRequest,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client:      &fosite.DefaultClient{ID: "foo", GrantTypes: []string{""}},
-							Session:     &fosite.DefaultSession{},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client:      &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{""}},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
 					description: "should fail because client is not granted this grant type",
-					expectErr:   fosite.ErrUnauthorizedClient,
+					expectErr:   oauthkit.ErrUnauthorizedClient,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client:      &fosite.DefaultClient{GrantTypes: []string{"authorization_code"}},
-							Session:     &fosite.DefaultSession{},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client:      &oauthkit.DefaultClient{GrantTypes: []string{"authorization_code"}},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
 					description: "should fail because authcode could not be retrieved (1)",
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest) {
 						token, _, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form = url.Values{"code": {token}}
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form:        url.Values{"code": {"foo.bar"}},
-							Client:      &fosite.DefaultClient{GrantTypes: []string{"authorization_code"}},
-							Session:     &fosite.DefaultSession{},
+							Client:      &oauthkit.DefaultClient{GrantTypes: []string{"authorization_code"}},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
 					description: "should fail because authcode validation failed",
-					expectErr:   fosite.ErrInvalidGrant,
+					expectErr:   oauthkit.ErrInvalidGrant,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client:      &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
-							Session:     &fosite.DefaultSession{},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client:      &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.AuthorizeRequest{
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "bar"},
-							RequestedScope: fosite.Arguments{"a", "b"},
+					authreq: &oauthkit.AuthorizeRequest{
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "bar"},
+							RequestedScope: oauthkit.Arguments{"a", "b"},
 						},
 					},
 					description: "should fail because client mismatch",
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest) {
 						token, signature, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form = url.Values{"code": {token}}
 
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), signature, authreq))
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client:      &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
-							Session:     &fosite.DefaultSession{},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client:      &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.AuthorizeRequest{
-						Request: fosite.Request{
-							Client:  &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
+					authreq: &oauthkit.AuthorizeRequest{
+						Request: oauthkit.Request{
+							Client:  &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
 							Form:    url.Values{"redirect_uri": []string{"request-redir"}},
-							Session: &fosite.DefaultSession{},
+							Session: &oauthkit.DefaultSession{},
 						},
 					},
 					description: "should fail because redirect uri was set during /authorize call, but not in /token call",
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest) {
 						token, signature, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form = url.Values{"code": {token}}
 
 						require.NoError(t, store.CreateAuthorizeCodeSession(context.Background(), signature, authreq))
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client:      &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client:      &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
 							Form:        url.Values{"redirect_uri": []string{"request-redir"}},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.AuthorizeRequest{
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
-							Session:        &fosite.DefaultSession{},
-							RequestedScope: fosite.Arguments{"a", "b"},
+					authreq: &oauthkit.AuthorizeRequest{
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"authorization_code"}},
+							Session:        &oauthkit.DefaultSession{},
+							RequestedScope: oauthkit.Arguments{"a", "b"},
 							RequestedAt:    time.Now().UTC(),
 						},
 					},
 					description: "should pass",
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest) {
 						token, signature, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 
@@ -391,23 +391,23 @@ func TestAuthorizeCode_HandleTokenEndpointRequest(t *testing.T) {
 					},
 				},
 				{
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"authorization_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"authorization_code"},
 							},
-							GrantedScope: fosite.Arguments{"foo", "offline"},
-							Session:      &fosite.DefaultSession{},
+							GrantedScope: oauthkit.Arguments{"foo", "offline"},
+							Session:      &oauthkit.DefaultSession{},
 							RequestedAt:  time.Now().UTC(),
 						},
 					},
-					check: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest) {
-						assert.Equal(t, time.Now().Add(time.Minute).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.AccessToken))
-						assert.Equal(t, time.Now().Add(time.Minute).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.RefreshToken))
+					check: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest) {
+						assert.Equal(t, time.Now().Add(time.Minute).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.AccessToken))
+						assert.Equal(t, time.Now().Add(time.Minute).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.RefreshToken))
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.AuthorizeRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.AuthorizeRequest) {
 						code, sig, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form.Add("code", code)
@@ -416,7 +416,7 @@ func TestAuthorizeCode_HandleTokenEndpointRequest(t *testing.T) {
 						require.NoError(t, store.InvalidateAuthorizeCodeSession(context.Background(), sig))
 					},
 					description: "should fail because code has been used already",
-					expectErr:   fosite.ErrInvalidGrant,
+					expectErr:   oauthkit.ErrInvalidGrant,
 				},
 			} {
 				t.Run(fmt.Sprintf("case=%d/description=%s", i, c.description), func(t *testing.T) {
@@ -445,21 +445,21 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 	var mockTransactional *internal.MockTransactional
 	var mockCoreStore *internal.MockCoreStorage
 	strategy := hmacshaStrategy
-	request := &fosite.AccessRequest{
-		GrantTypes: fosite.Arguments{"authorization_code"},
-		Request: fosite.Request{
-			Client: &fosite.DefaultClient{
-				GrantTypes: fosite.Arguments{"authorization_code", "refresh_token"},
+	request := &oauthkit.AccessRequest{
+		GrantTypes: oauthkit.Arguments{"authorization_code"},
+		Request: oauthkit.Request{
+			Client: &oauthkit.DefaultClient{
+				GrantTypes: oauthkit.Arguments{"authorization_code", "refresh_token"},
 			},
-			GrantedScope: fosite.Arguments{"offline"},
-			Session:      &fosite.DefaultSession{},
+			GrantedScope: oauthkit.Arguments{"offline"},
+			Session:      &oauthkit.DefaultSession{},
 			RequestedAt:  time.Now().UTC(),
 		},
 	}
 	token, _, err := strategy.GenerateAuthorizeCode(context.Background(), nil)
 	require.NoError(t, err)
 	request.Form = url.Values{"code": {token}}
-	response := fosite.NewAccessResponse()
+	response := oauthkit.NewAccessResponse()
 	propagatedContext := context.Background()
 
 	// some storage implementation that has support for transactions, notice the embedded type `storage.Transactional`
@@ -530,7 +530,7 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "transaction should be rolled back if `CreateAccessTokenSession` returns an error",
@@ -560,7 +560,7 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be created",
@@ -575,7 +575,7 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					BeginTX(propagatedContext).
 					Return(nil, errors.New("Whoops, unable to create transaction!"))
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be rolled back",
@@ -600,7 +600,7 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(errors.New("Whoops, unable to rollback transaction!")).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be committed",
@@ -640,7 +640,7 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 	} {
 		t.Run(fmt.Sprintf("scenario=%s", testCase.description), func(t *testing.T) {
@@ -659,9 +659,9 @@ func TestAuthorizeCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 				AccessTokenStrategy:   strategy,
 				RefreshTokenStrategy:  strategy,
 				AuthorizeCodeStrategy: strategy,
-				Config: &fosite.Config{
-					ScopeStrategy:            fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+				Config: &oauthkit.Config{
+					ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 					AuthorizeCodeLifespan:    time.Minute,
 				},
 			}

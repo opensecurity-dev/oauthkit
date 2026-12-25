@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 	"github.com/ory/x/errorsx"
 )
 
@@ -19,16 +19,16 @@ const (
 
 type Handler struct {
 	Config interface {
-		fosite.VerifiableCredentialsNonceLifespanProvider
+		oauthkit.VerifiableCredentialsNonceLifespanProvider
 	}
 	NonceManager
 }
 
-var _ fosite.TokenEndpointHandler = (*Handler)(nil)
+var _ oauthkit.TokenEndpointHandler = (*Handler)(nil)
 
-func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request fosite.AccessRequester) error {
+func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request oauthkit.AccessRequester) error {
 	if !c.CanHandleTokenEndpointRequest(ctx, request) {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	return nil
@@ -36,11 +36,11 @@ func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request fosite
 
 func (c *Handler) PopulateTokenEndpointResponse(
 	ctx context.Context,
-	request fosite.AccessRequester,
-	response fosite.AccessResponder,
+	request oauthkit.AccessRequester,
+	response oauthkit.AccessResponder,
 ) error {
 	if !c.CanHandleTokenEndpointRequest(ctx, request) {
-		return errorsx.WithStack(fosite.ErrUnknownRequest)
+		return errorsx.WithStack(oauthkit.ErrUnknownRequest)
 	}
 
 	lifespan := c.Config.GetVerifiableCredentialsNonceLifespan(ctx)
@@ -56,10 +56,10 @@ func (c *Handler) PopulateTokenEndpointResponse(
 	return nil
 }
 
-func (c *Handler) CanSkipClientAuth(context.Context, fosite.AccessRequester) bool {
+func (c *Handler) CanSkipClientAuth(context.Context, oauthkit.AccessRequester) bool {
 	return false
 }
 
-func (c *Handler) CanHandleTokenEndpointRequest(_ context.Context, requester fosite.AccessRequester) bool {
+func (c *Handler) CanHandleTokenEndpointRequest(_ context.Context, requester oauthkit.AccessRequester) bool {
 	return requester.GetGrantedScopes().Has("openid", draftScope)
 }

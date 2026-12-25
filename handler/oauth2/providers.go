@@ -3,10 +3,10 @@
 
 package oauth2
 
-import "github.com/ory/fosite"
+import "github.com/opensecurity-dev/oauthkit"
 
 type LifespanConfigProvider interface {
-	fosite.AccessTokenLifespanProvider
-	fosite.RefreshTokenLifespanProvider
-	fosite.AuthorizeCodeLifespanProvider
+	oauthkit.AccessTokenLifespanProvider
+	oauthkit.RefreshTokenLifespanProvider
+	oauthkit.AuthorizeCodeLifespanProvider
 }

@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 type introspectionResponse struct {
@@ -47,7 +47,7 @@ func TestRefreshTokenFlow(t *testing.T) {
 			Username: "peteru",
 		},
 	}
-	fc := new(fosite.Config)
+	fc := new(oauthkit.Config)
 	fc.RefreshTokenLifespan = -1
 	fc.GlobalSecret = []byte("some-secret-thats-random-some-secret-thats-random-")
 	f := compose.ComposeAllEnabled(fc, fositeStore, gen.MustRSAKey())
@@ -56,9 +56,9 @@ func TestRefreshTokenFlow(t *testing.T) {
 
 	oauthClient := newOAuth2Client(ts)
 	state := "1234567890"
-	fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
+	fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
 
-	refreshCheckClient := &fosite.DefaultClient{
+	refreshCheckClient := &oauthkit.DefaultClient{
 		ID:            "refresh-client",
 		Secret:        []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`), // = "foobar"
 		RedirectURIs:  []string{ts.URL + "/callback"},
@@ -69,7 +69,7 @@ func TestRefreshTokenFlow(t *testing.T) {
 	}
 	fositeStore.Clients["refresh-client"] = refreshCheckClient
 
-	fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
+	fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
 	for _, c := range []struct {
 		description   string
 		setup         func(t *testing.T)
@@ -159,7 +159,7 @@ func TestRefreshTokenFlow(t *testing.T) {
 		{
 			description: "should fail with expired refresh token",
 			setup: func(t *testing.T) {
-				fc = new(fosite.Config)
+				fc = new(oauthkit.Config)
 				fc.RefreshTokenLifespan = time.Nanosecond
 				fc.GlobalSecret = []byte("some-secret-thats-random-some-secret-thats-random-")
 				f = compose.ComposeAllEnabled(fc, fositeStore, gen.MustRSAKey())
@@ -167,14 +167,14 @@ func TestRefreshTokenFlow(t *testing.T) {
 
 				oauthClient = newOAuth2Client(ts)
 				oauthClient.Scopes = []string{"fosite", "offline", "openid"}
-				fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
+				fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
 			},
 			pass: false,
 		},
 		{
 			description: "should pass with limited but not expired refresh token",
 			setup: func(t *testing.T) {
-				fc = new(fosite.Config)
+				fc = new(oauthkit.Config)
 				fc.RefreshTokenLifespan = time.Minute
 				fc.GlobalSecret = []byte("some-secret-thats-random-some-secret-thats-random-")
 				f = compose.ComposeAllEnabled(fc, fositeStore, gen.MustRSAKey())
@@ -182,7 +182,7 @@ func TestRefreshTokenFlow(t *testing.T) {
 
 				oauthClient = newOAuth2Client(ts)
 				oauthClient.Scopes = []string{"fosite", "offline", "openid"}
-				fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
+				fositeStore.Clients["my-client"].(*oauthkit.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
 			},
 			beforeRefresh: func(t *testing.T) {
 				refreshCheckClient.Audience = []string{}

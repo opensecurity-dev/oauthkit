@@ -13,14 +13,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/ory/fosite"
-	. "github.com/ory/fosite/handler/rfc8628"
-	"github.com/ory/fosite/token/hmac"
+	"github.com/opensecurity-dev/oauthkit"
+	. "github.com/opensecurity-dev/oauthkit/handler/rfc8628"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
 )
 
 var hmacshaStrategy = DefaultDeviceStrategy{
-	Enigma: &hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
-	Config: &fosite.Config{
+	Enigma: &hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
+	Config: &oauthkit.Config{
 		AccessTokenLifespan:            time.Minute * 24,
 		AuthorizeCodeLifespan:          time.Minute * 24,
 		DeviceAndUserCodeLifespan:      time.Minute * 24,
@@ -28,15 +28,15 @@ var hmacshaStrategy = DefaultDeviceStrategy{
 	},
 }
 
-var hmacValidCase = fosite.DeviceRequest{
-	Request: fosite.Request{
-		Client: &fosite.DefaultClient{
+var hmacValidCase = oauthkit.DeviceRequest{
+	Request: oauthkit.Request{
+		Client: &oauthkit.DefaultClient{
 			Secret: []byte("foobarfoobarfoobarfoobar"),
 		},
-		Session: &fosite.DefaultSession{
-			ExpiresAt: map[fosite.TokenType]time.Time{
-				fosite.UserCode:   time.Now().UTC().Add(time.Hour),
-				fosite.DeviceCode: time.Now().UTC().Add(time.Hour),
+		Session: &oauthkit.DefaultSession{
+			ExpiresAt: map[oauthkit.TokenType]time.Time{
+				oauthkit.UserCode:   time.Now().UTC().Add(time.Hour),
+				oauthkit.DeviceCode: time.Now().UTC().Add(time.Hour),
 			},
 		},
 	},
@@ -44,7 +44,7 @@ var hmacValidCase = fosite.DeviceRequest{
 
 func TestHMACUserCode(t *testing.T) {
 	for k, c := range []struct {
-		r    fosite.DeviceRequester
+		r    oauthkit.DeviceRequester
 		pass bool
 	}{
 		{
@@ -75,7 +75,7 @@ func TestHMACUserCode(t *testing.T) {
 
 func TestHMACDeviceCode(t *testing.T) {
 	for k, c := range []struct {
-		r    fosite.DeviceRequester
+		r    oauthkit.DeviceRequester
 		pass bool
 	}{
 		{

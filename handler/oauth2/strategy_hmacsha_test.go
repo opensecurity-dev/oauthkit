@@ -12,55 +12,55 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/token/hmac"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
 )
 
 var hmacshaStrategy = NewHMACSHAStrategy(
-	&hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
-	&fosite.Config{
+	&hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
+	&oauthkit.Config{
 		AccessTokenLifespan:   time.Hour * 24,
 		AuthorizeCodeLifespan: time.Hour * 24,
 	},
 )
 
 var hmacshaStrategyUnprefixed = NewHMACSHAStrategyUnPrefixed(
-	&hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
-	&fosite.Config{
+	&hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
+	&oauthkit.Config{
 		AccessTokenLifespan:   time.Hour * 24,
 		AuthorizeCodeLifespan: time.Hour * 24,
 	},
 )
 
-var hmacExpiredCase = fosite.Request{
-	Client: &fosite.DefaultClient{
+var hmacExpiredCase = oauthkit.Request{
+	Client: &oauthkit.DefaultClient{
 		Secret: []byte("foobarfoobarfoobarfoobar"),
 	},
-	Session: &fosite.DefaultSession{
-		ExpiresAt: map[fosite.TokenType]time.Time{
-			fosite.AccessToken:   time.Now().UTC().Add(-time.Hour),
-			fosite.AuthorizeCode: time.Now().UTC().Add(-time.Hour),
-			fosite.RefreshToken:  time.Now().UTC().Add(-time.Hour),
+	Session: &oauthkit.DefaultSession{
+		ExpiresAt: map[oauthkit.TokenType]time.Time{
+			oauthkit.AccessToken:   time.Now().UTC().Add(-time.Hour),
+			oauthkit.AuthorizeCode: time.Now().UTC().Add(-time.Hour),
+			oauthkit.RefreshToken:  time.Now().UTC().Add(-time.Hour),
 		},
 	},
 }
 
-var hmacValidCase = fosite.Request{
-	Client: &fosite.DefaultClient{
+var hmacValidCase = oauthkit.Request{
+	Client: &oauthkit.DefaultClient{
 		Secret: []byte("foobarfoobarfoobarfoobar"),
 	},
-	Session: &fosite.DefaultSession{
-		ExpiresAt: map[fosite.TokenType]time.Time{
-			fosite.AccessToken:   time.Now().UTC().Add(time.Hour),
-			fosite.AuthorizeCode: time.Now().UTC().Add(time.Hour),
-			fosite.RefreshToken:  time.Now().UTC().Add(time.Hour),
+	Session: &oauthkit.DefaultSession{
+		ExpiresAt: map[oauthkit.TokenType]time.Time{
+			oauthkit.AccessToken:   time.Now().UTC().Add(time.Hour),
+			oauthkit.AuthorizeCode: time.Now().UTC().Add(time.Hour),
+			oauthkit.RefreshToken:  time.Now().UTC().Add(time.Hour),
 		},
 	},
 }
 
 func TestHMACAccessToken(t *testing.T) {
 	for k, c := range []struct {
-		r      fosite.Request
+		r      oauthkit.Request
 		pass   bool
 		strat  CoreStrategy
 		prefix string
@@ -114,7 +114,7 @@ func TestHMACAccessToken(t *testing.T) {
 
 func TestHMACRefreshToken(t *testing.T) {
 	for k, c := range []struct {
-		r    fosite.Request
+		r    oauthkit.Request
 		pass bool
 	}{
 		{
@@ -153,7 +153,7 @@ func TestHMACRefreshToken(t *testing.T) {
 
 func TestHMACAuthorizeCode(t *testing.T) {
 	for k, c := range []struct {
-		r    fosite.Request
+		r    oauthkit.Request
 		pass bool
 	}{
 		{

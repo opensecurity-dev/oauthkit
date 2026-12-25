@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/integration/clients"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/integration/clients"
 )
 
 type introspectJWTBearerTokenSuite struct {
@@ -228,7 +228,7 @@ func (s *introspectJWTBearerTokenSuite) assertUnauthorizedResponse(
 
 func TestIntrospectJWTBearerTokenSuite(t *testing.T) {
 	provider := compose.Compose(
-		&fosite.Config{
+		&oauthkit.Config{
 			GrantTypeJWTBearerCanSkipClientAuth:  true,
 			GrantTypeJWTBearerIDOptional:         true,
 			GrantTypeJWTBearerIssuedDateOptional: true,
@@ -241,7 +241,7 @@ func TestIntrospectJWTBearerTokenSuite(t *testing.T) {
 		compose.RFC7523AssertionGrantFactory,
 		compose.OAuth2TokenIntrospectionFactory,
 	)
-	testServer := mockServer(t, provider, &fosite.DefaultSession{})
+	testServer := mockServer(t, provider, &oauthkit.DefaultSession{})
 	defer testServer.Close()
 
 	client := newJWTBearerAppClient(testServer)

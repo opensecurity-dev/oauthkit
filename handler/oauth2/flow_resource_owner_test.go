@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 func TestResourceOwnerFlow_HandleTokenEndpointRequest(t *testing.T) {
@@ -24,82 +24,82 @@ func TestResourceOwnerFlow_HandleTokenEndpointRequest(t *testing.T) {
 	store := internal.NewMockResourceOwnerPasswordCredentialsGrantStorage(ctrl)
 	defer ctrl.Finish()
 
-	areq := fosite.NewAccessRequest(new(fosite.DefaultSession))
+	areq := oauthkit.NewAccessRequest(new(oauthkit.DefaultSession))
 	areq.Form = url.Values{}
 	for k, c := range []struct {
 		description string
-		setup       func(config *fosite.Config)
+		setup       func(config *oauthkit.Config)
 		expectErr   error
-		check       func(areq *fosite.AccessRequest)
+		check       func(areq *oauthkit.AccessRequest)
 	}{
 		{
 			description: "should fail because not responsible",
-			expectErr:   fosite.ErrUnknownRequest,
-			setup: func(config *fosite.Config) {
-				areq.GrantTypes = fosite.Arguments{"123"}
+			expectErr:   oauthkit.ErrUnknownRequest,
+			setup: func(config *oauthkit.Config) {
+				areq.GrantTypes = oauthkit.Arguments{"123"}
 			},
 		},
 		{
 			description: "should fail because scope missing",
-			setup: func(config *fosite.Config) {
-				areq.GrantTypes = fosite.Arguments{"password"}
-				areq.Client = &fosite.DefaultClient{GrantTypes: fosite.Arguments{"password"}, Scopes: []string{}}
+			setup: func(config *oauthkit.Config) {
+				areq.GrantTypes = oauthkit.Arguments{"password"}
+				areq.Client = &oauthkit.DefaultClient{GrantTypes: oauthkit.Arguments{"password"}, Scopes: []string{}}
 				areq.RequestedScope = []string{"foo-scope"}
 			},
-			expectErr: fosite.ErrInvalidScope,
+			expectErr: oauthkit.ErrInvalidScope,
 		},
 		{
 			description: "should fail because audience missing",
-			setup: func(config *fosite.Config) {
-				areq.RequestedAudience = fosite.Arguments{"https://www.ory.sh/api"}
-				areq.Client = &fosite.DefaultClient{GrantTypes: fosite.Arguments{"password"}, Scopes: []string{"foo-scope"}}
+			setup: func(config *oauthkit.Config) {
+				areq.RequestedAudience = oauthkit.Arguments{"https://www.ory.sh/api"}
+				areq.Client = &oauthkit.DefaultClient{GrantTypes: oauthkit.Arguments{"password"}, Scopes: []string{"foo-scope"}}
 			},
-			expectErr: fosite.ErrInvalidRequest,
+			expectErr: oauthkit.ErrInvalidRequest,
 		},
 		{
 			description: "should fail because invalid grant_type specified",
-			setup: func(config *fosite.Config) {
-				areq.GrantTypes = fosite.Arguments{"password"}
-				areq.Client = &fosite.DefaultClient{GrantTypes: fosite.Arguments{"authorization_code"}, Scopes: []string{"foo-scope"}}
+			setup: func(config *oauthkit.Config) {
+				areq.GrantTypes = oauthkit.Arguments{"password"}
+				areq.Client = &oauthkit.DefaultClient{GrantTypes: oauthkit.Arguments{"authorization_code"}, Scopes: []string{"foo-scope"}}
 			},
-			expectErr: fosite.ErrUnauthorizedClient,
+			expectErr: oauthkit.ErrUnauthorizedClient,
 		},
 		{
 			description: "should fail because invalid credentials",
-			setup: func(config *fosite.Config) {
+			setup: func(config *oauthkit.Config) {
 				areq.Form.Set("username", "peter")
 				areq.Form.Set("password", "pan")
-				areq.Client = &fosite.DefaultClient{GrantTypes: fosite.Arguments{"password"}, Scopes: []string{"foo-scope"}, Audience: []string{"https://www.ory.sh/api"}}
+				areq.Client = &oauthkit.DefaultClient{GrantTypes: oauthkit.Arguments{"password"}, Scopes: []string{"foo-scope"}, Audience: []string{"https://www.ory.sh/api"}}
 
-				store.EXPECT().Authenticate(gomock.Any(), "peter", "pan").Return("", fosite.ErrNotFound)
+				store.EXPECT().Authenticate(gomock.Any(), "peter", "pan").Return("", oauthkit.ErrNotFound)
 			},
-			expectErr: fosite.ErrInvalidGrant,
+			expectErr: oauthkit.ErrInvalidGrant,
 		},
 		{
 			description: "should fail because error on lookup",
-			setup: func(config *fosite.Config) {
+			setup: func(config *oauthkit.Config) {
 				store.EXPECT().Authenticate(gomock.Any(), "peter", "pan").Return("", errors.New(""))
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should pass",
-			setup: func(config *fosite.Config) {
+			setup: func(config *oauthkit.Config) {
 				store.EXPECT().Authenticate(gomock.Any(), "peter", "pan").Return("", nil)
 			},
-			check: func(areq *fosite.AccessRequest) {
-				//assert.NotEmpty(t, areq.GetSession().GetExpiresAt(fosite.AccessToken))
-				assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.AccessToken))
-				assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.RefreshToken))
+			check: func(areq *oauthkit.AccessRequest) {
+				//assert.NotEmpty(t, areq.GetSession().GetExpiresAt(oauthkit.AccessToken))
+				assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.AccessToken))
+				assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.RefreshToken))
 			},
 		},
 	} {
 		t.Run(fmt.Sprintf("case=%d/description=%s", k, c.description), func(t *testing.T) {
-			config := &fosite.Config{
+			config := &oauthkit.Config{
 				AccessTokenLifespan:      time.Hour,
 				RefreshTokenLifespan:     time.Hour,
-				ScopeStrategy:            fosite.HierarchicScopeStrategy,
-				AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+				ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+				AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 			}
 			h := ResourceOwnerPasswordCredentialsGrantHandler{
 				ResourceOwnerPasswordCredentialsGrantStorage: store,
@@ -133,29 +133,29 @@ func TestResourceOwnerFlow_PopulateTokenEndpointResponse(t *testing.T) {
 	mockRT := "refreshtoken.bar.foo"
 	defer ctrl.Finish()
 
-	var areq *fosite.AccessRequest
-	var aresp *fosite.AccessResponse
-	config := &fosite.Config{}
+	var areq *oauthkit.AccessRequest
+	var aresp *oauthkit.AccessResponse
+	config := &oauthkit.Config{}
 	var h ResourceOwnerPasswordCredentialsGrantHandler
 	h.Config = config
 
 	for k, c := range []struct {
 		description string
-		setup       func(*fosite.Config)
+		setup       func(*oauthkit.Config)
 		expectErr   error
 		expect      func()
 	}{
 		{
 			description: "should fail because not responsible",
-			expectErr:   fosite.ErrUnknownRequest,
-			setup: func(config *fosite.Config) {
-				areq.GrantTypes = fosite.Arguments{""}
+			expectErr:   oauthkit.ErrUnknownRequest,
+			setup: func(config *oauthkit.Config) {
+				areq.GrantTypes = oauthkit.Arguments{""}
 			},
 		},
 		{
 			description: "should pass",
-			setup: func(config *fosite.Config) {
-				areq.GrantTypes = fosite.Arguments{"password"}
+			setup: func(config *oauthkit.Config) {
+				areq.GrantTypes = oauthkit.Arguments{"password"}
 				chgen.EXPECT().GenerateAccessToken(gomock.Any(), areq).Return(mockAT, "bar", nil)
 				store.EXPECT().CreateAccessTokenSession(gomock.Any(), "bar", gomock.Eq(areq.Sanitize([]string{}))).Return(nil)
 			},
@@ -165,8 +165,8 @@ func TestResourceOwnerFlow_PopulateTokenEndpointResponse(t *testing.T) {
 		},
 		{
 			description: "should pass - offline scope",
-			setup: func(config *fosite.Config) {
-				areq.GrantTypes = fosite.Arguments{"password"}
+			setup: func(config *oauthkit.Config) {
+				areq.GrantTypes = oauthkit.Arguments{"password"}
 				areq.GrantScope("offline")
 				rtstr.EXPECT().GenerateRefreshToken(gomock.Any(), areq).Return(mockRT, "bar", nil)
 				store.EXPECT().CreateRefreshTokenSession(gomock.Any(), "bar", "bar", gomock.Eq(areq.Sanitize([]string{}))).Return(nil)
@@ -179,9 +179,9 @@ func TestResourceOwnerFlow_PopulateTokenEndpointResponse(t *testing.T) {
 		},
 		{
 			description: "should pass - refresh token without offline scope",
-			setup: func(config *fosite.Config) {
+			setup: func(config *oauthkit.Config) {
 				config.RefreshTokenScopes = []string{}
-				areq.GrantTypes = fosite.Arguments{"password"}
+				areq.GrantTypes = oauthkit.Arguments{"password"}
 				chgen.EXPECT().GenerateAccessToken(gomock.Any(), areq).Return(mockAT, "bar", nil)
 				store.EXPECT().CreateAccessTokenSession(gomock.Any(), "bar", gomock.Eq(areq.Sanitize([]string{}))).Return(nil)
 				rtstr.EXPECT().GenerateRefreshToken(gomock.Any(), areq).Return(mockRT, "bar", nil)
@@ -193,10 +193,10 @@ func TestResourceOwnerFlow_PopulateTokenEndpointResponse(t *testing.T) {
 		},
 	} {
 		t.Run(fmt.Sprintf("case=%d", k), func(t *testing.T) {
-			areq = fosite.NewAccessRequest(nil)
-			aresp = fosite.NewAccessResponse()
-			areq.Session = &fosite.DefaultSession{}
-			config := &fosite.Config{
+			areq = oauthkit.NewAccessRequest(nil)
+			aresp = oauthkit.NewAccessResponse()
+			areq.Session = &oauthkit.DefaultSession{}
+			config := &oauthkit.Config{
 				RefreshTokenScopes:  []string{"offline"},
 				AccessTokenLifespan: time.Hour,
 			}

@@ -15,16 +15,16 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 func TestAuthorizeImplicit_EndpointHandler(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 
-	areq := fosite.NewAuthorizeRequest()
-	areq.Session = new(fosite.DefaultSession)
+	areq := oauthkit.NewAuthorizeRequest()
+	areq.Session = new(oauthkit.DefaultSession)
 	h, store, chgen, aresp := makeAuthorizeImplicitGrantTypeHandler(ctrl)
 
 	for k, c := range []struct {
@@ -35,62 +35,62 @@ func TestAuthorizeImplicit_EndpointHandler(t *testing.T) {
 		{
 			description: "should pass because not responsible for handling the response type",
 			setup: func() {
-				areq.ResponseTypes = fosite.Arguments{"a"}
+				areq.ResponseTypes = oauthkit.Arguments{"a"}
 			},
 		},
 		{
 			description: "should fail because access token generation failed",
 			setup: func() {
-				areq.ResponseTypes = fosite.Arguments{"token"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes:    fosite.Arguments{"implicit"},
-					ResponseTypes: fosite.Arguments{"token"},
+				areq.ResponseTypes = oauthkit.Arguments{"token"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes:    oauthkit.Arguments{"implicit"},
+					ResponseTypes: oauthkit.Arguments{"token"},
 				}
 				chgen.EXPECT().GenerateAccessToken(gomock.Any(), areq).Return("", "", errors.New(""))
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should fail because scope invalid",
 			setup: func() {
-				areq.ResponseTypes = fosite.Arguments{"token"}
-				areq.RequestedScope = fosite.Arguments{"scope"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes:    fosite.Arguments{"implicit"},
-					ResponseTypes: fosite.Arguments{"token"},
+				areq.ResponseTypes = oauthkit.Arguments{"token"}
+				areq.RequestedScope = oauthkit.Arguments{"scope"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes:    oauthkit.Arguments{"implicit"},
+					ResponseTypes: oauthkit.Arguments{"token"},
 				}
 			},
-			expectErr: fosite.ErrInvalidScope,
+			expectErr: oauthkit.ErrInvalidScope,
 		},
 		{
 			description: "should fail because audience invalid",
 			setup: func() {
-				areq.ResponseTypes = fosite.Arguments{"token"}
-				areq.RequestedScope = fosite.Arguments{"scope"}
-				areq.RequestedAudience = fosite.Arguments{"https://www.ory.sh/not-api"}
-				areq.Client = &fosite.DefaultClient{
-					GrantTypes:    fosite.Arguments{"implicit"},
-					ResponseTypes: fosite.Arguments{"token"},
+				areq.ResponseTypes = oauthkit.Arguments{"token"}
+				areq.RequestedScope = oauthkit.Arguments{"scope"}
+				areq.RequestedAudience = oauthkit.Arguments{"https://www.ory.sh/not-api"}
+				areq.Client = &oauthkit.DefaultClient{
+					GrantTypes:    oauthkit.Arguments{"implicit"},
+					ResponseTypes: oauthkit.Arguments{"token"},
 					Scopes:        []string{"scope"},
 					Audience:      []string{"https://www.ory.sh/api"},
 				}
 			},
-			expectErr: fosite.ErrInvalidRequest,
+			expectErr: oauthkit.ErrInvalidRequest,
 		},
 		{
 			description: "should fail because persistence failed",
 			setup: func() {
-				areq.RequestedAudience = fosite.Arguments{"https://www.ory.sh/api"}
+				areq.RequestedAudience = oauthkit.Arguments{"https://www.ory.sh/api"}
 				chgen.EXPECT().GenerateAccessToken(gomock.Any(), areq).AnyTimes().Return("access.ats", "ats", nil)
 				store.EXPECT().CreateAccessTokenSession(gomock.Any(), "ats", gomock.Eq(areq.Sanitize([]string{}))).Return(errors.New(""))
 			},
-			expectErr: fosite.ErrServerError,
+			expectErr: oauthkit.ErrServerError,
 		},
 		{
 			description: "should pass",
 			setup: func() {
 				areq.State = "state"
-				areq.GrantedScope = fosite.Arguments{"scope"}
+				areq.GrantedScope = oauthkit.Arguments{"scope"}
 
 				store.EXPECT().CreateAccessTokenSession(gomock.Any(), "ats", gomock.Eq(areq.Sanitize([]string{}))).AnyTimes().Return(nil)
 
@@ -123,10 +123,10 @@ func makeAuthorizeImplicitGrantTypeHandler(ctrl *gomock.Controller) (AuthorizeIm
 	h := AuthorizeImplicitGrantTypeHandler{
 		AccessTokenStorage:  store,
 		AccessTokenStrategy: chgen,
-		Config: &fosite.Config{
+		Config: &oauthkit.Config{
 			AccessTokenLifespan:      time.Hour,
-			ScopeStrategy:            fosite.HierarchicScopeStrategy,
-			AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+			ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+			AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 		},
 	}
 
@@ -137,17 +137,17 @@ func TestDefaultResponseMode_AuthorizeImplicit_EndpointHandler(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 
-	areq := fosite.NewAuthorizeRequest()
-	areq.Session = new(fosite.DefaultSession)
+	areq := oauthkit.NewAuthorizeRequest()
+	areq.Session = new(oauthkit.DefaultSession)
 	h, store, chgen, aresp := makeAuthorizeImplicitGrantTypeHandler(ctrl)
 
 	areq.State = "state"
-	areq.GrantedScope = fosite.Arguments{"scope"}
-	areq.ResponseTypes = fosite.Arguments{"token"}
-	areq.Client = &fosite.DefaultClientWithCustomTokenLifespans{
-		DefaultClient: &fosite.DefaultClient{
-			GrantTypes:    fosite.Arguments{"implicit"},
-			ResponseTypes: fosite.Arguments{"token"},
+	areq.GrantedScope = oauthkit.Arguments{"scope"}
+	areq.ResponseTypes = oauthkit.Arguments{"token"}
+	areq.Client = &oauthkit.DefaultClientWithCustomTokenLifespans{
+		DefaultClient: &oauthkit.DefaultClient{
+			GrantTypes:    oauthkit.Arguments{"implicit"},
+			ResponseTypes: oauthkit.Arguments{"token"},
 		},
 		TokenLifespans: &internal.TestLifespans,
 	}
@@ -163,7 +163,7 @@ func TestDefaultResponseMode_AuthorizeImplicit_EndpointHandler(t *testing.T) {
 
 	err := h.HandleAuthorizeEndpointRequest(context.Background(), areq, aresp)
 	assert.NoError(t, err)
-	assert.Equal(t, fosite.ResponseModeFragment, areq.GetResponseMode())
+	assert.Equal(t, oauthkit.ResponseModeFragment, areq.GetResponseMode())
 
-	internal.RequireEqualTime(t, time.Now().UTC().Add(*internal.TestLifespans.ImplicitGrantAccessTokenLifespan), areq.Session.GetExpiresAt(fosite.AccessToken), time.Minute)
+	internal.RequireEqualTime(t, time.Now().UTC().Add(*internal.TestLifespans.ImplicitGrantAccessTokenLifespan), areq.Session.GetExpiresAt(oauthkit.AccessToken), time.Minute)
 }

@@ -12,21 +12,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
 	"github.com/go-jose/go-jose/v3"
 	"github.com/gorilla/mux"
 	goauth "golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/integration/clients"
-	"github.com/ory/fosite/storage"
-	"github.com/ory/fosite/token/hmac"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/integration/clients"
+	"github.com/opensecurity-dev/oauthkit/storage"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 )
 
 const (
@@ -51,8 +51,8 @@ var (
 )
 
 var fositeStore = &storage.MemoryStore{
-	Clients: map[string]fosite.Client{
-		"my-client": &fosite.DefaultClient{
+	Clients: map[string]oauthkit.Client{
+		"my-client": &oauthkit.DefaultClient{
 			ID:            "my-client",
 			Secret:        []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`), // = "foobar"
 			RedirectURIs:  []string{"http://localhost:3846/callback"},
@@ -61,8 +61,8 @@ var fositeStore = &storage.MemoryStore{
 			Scopes:        []string{"fosite", "offline", "openid"},
 			Audience:      []string{tokenURL},
 		},
-		"custom-lifespan-client": &fosite.DefaultClientWithCustomTokenLifespans{
-			DefaultClient: &fosite.DefaultClient{
+		"custom-lifespan-client": &oauthkit.DefaultClientWithCustomTokenLifespans{
+			DefaultClient: &oauthkit.DefaultClient{
 				ID:             "custom-lifespan-client",
 				Secret:         []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`),            // = "foobar"
 				RotatedSecrets: [][]byte{[]byte(`$2y$10$X51gLxUQJ.hGw1epgHTE5u0bt64xM0COU7K9iAp.OFg8p2pUd.1zC `)}, // = "foobaz",
@@ -73,7 +73,7 @@ var fositeStore = &storage.MemoryStore{
 			},
 			TokenLifespans: &internal.TestLifespans,
 		},
-		"public-client": &fosite.DefaultClient{
+		"public-client": &oauthkit.DefaultClient{
 			ID:            "public-client",
 			Secret:        []byte{},
 			Public:        true,
@@ -83,7 +83,7 @@ var fositeStore = &storage.MemoryStore{
 			Scopes:        []string{"fosite", "offline", "openid"},
 			Audience:      []string{tokenURL},
 		},
-		"device-client": &fosite.DefaultClient{
+		"device-client": &oauthkit.DefaultClient{
 			ID:         "device-client",
 			Secret:     []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`), // = "foobar"
 			GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
@@ -116,14 +116,14 @@ var fositeStore = &storage.MemoryStore{
 	},
 	BlacklistedJTIs:        map[string]time.Time{},
 	AuthorizeCodes:         map[string]storage.StoreAuthorizeCode{},
-	PKCES:                  map[string]fosite.Requester{},
-	AccessTokens:           map[string]fosite.Requester{},
+	PKCES:                  map[string]oauthkit.Requester{},
+	AccessTokens:           map[string]oauthkit.Requester{},
 	RefreshTokens:          map[string]storage.StoreRefreshToken{},
-	IDSessions:             map[string]fosite.Requester{},
+	IDSessions:             map[string]oauthkit.Requester{},
 	AccessTokenRequestIDs:  map[string]string{},
 	RefreshTokenRequestIDs: map[string]string{},
-	PARSessions:            map[string]fosite.AuthorizeRequester{},
-	DeviceAuths:            map[string]fosite.DeviceRequester{},
+	PARSessions:            map[string]oauthkit.AuthorizeRequester{},
+	DeviceAuths:            map[string]oauthkit.DeviceRequester{},
 	DeviceCodesRequestIDs:  map[string]storage.DeviceAuthPair{},
 	UserCodesRequestIDs:    map[string]string{},
 }
@@ -187,11 +187,11 @@ func newJWTBearerAppClient(ts *httptest.Server) *clients.JWTBearer {
 
 var hmacStrategy = oauth2.NewHMACSHAStrategy(
 	&hmac.HMACStrategy{
-		Config: &fosite.Config{
+		Config: &oauthkit.Config{
 			GlobalSecret: []byte("some-super-cool-secret-that-nobody-knows"),
 		},
 	},
-	&fosite.Config{
+	&oauthkit.Config{
 		AccessTokenLifespan:   accessTokenLifespan,
 		AuthorizeCodeLifespan: authCodeLifespan,
 	},
@@ -205,12 +205,12 @@ var (
 				return defaultRSAKey, nil
 			},
 		},
-		Config:          &fosite.Config{},
+		Config:          &oauthkit.Config{},
 		HMACSHAStrategy: hmacStrategy,
 	}
 )
 
-func mockServer(t *testing.T, f fosite.OAuth2Provider, session fosite.Session) *httptest.Server {
+func mockServer(t *testing.T, f oauthkit.OAuth2Provider, session oauthkit.Session) *httptest.Server {
 	router := mux.NewRouter()
 	router.HandleFunc("/auth", authEndpointHandler(t, f, session))
 	router.HandleFunc(tokenRelativePath, tokenEndpointHandler(t, f))

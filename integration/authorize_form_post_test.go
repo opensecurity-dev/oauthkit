@@ -11,19 +11,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ory/fosite/internal/gen"
+	"github.com/opensecurity-dev/oauthkit/internal/gen"
 
-	"github.com/ory/fosite/handler/openid"
-	"github.com/ory/fosite/internal"
-	"github.com/ory/fosite/token/jwt"
+	"github.com/opensecurity-dev/oauthkit/handler/openid"
+	"github.com/opensecurity-dev/oauthkit/internal"
+	"github.com/opensecurity-dev/oauthkit/token/jwt"
 
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goauth "golang.org/x/oauth2"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
 )
 
 type formPostTestCase struct {
@@ -44,17 +44,17 @@ func TestAuthorizeFormPostResponseMode(t *testing.T) {
 			Headers: &jwt.Headers{},
 		},
 	}
-	config := &fosite.Config{ResponseModeHandlerExtension: &decoratedFormPostResponse{}, GlobalSecret: []byte("some-secret-thats-random-some-secret-thats-random-")}
+	config := &oauthkit.Config{ResponseModeHandlerExtension: &decoratedFormPostResponse{}, GlobalSecret: []byte("some-secret-thats-random-some-secret-thats-random-")}
 	f := compose.ComposeAllEnabled(config, fositeStore, gen.MustRSAKey())
 	ts := mockServer(t, f, session)
 	defer ts.Close()
 
 	oauthClient := newOAuth2Client(ts)
-	defaultClient := fositeStore.Clients["my-client"].(*fosite.DefaultClient)
+	defaultClient := fositeStore.Clients["my-client"].(*oauthkit.DefaultClient)
 	defaultClient.RedirectURIs[0] = ts.URL + "/callback"
-	responseModeClient := &fosite.DefaultResponseModeClient{
+	responseModeClient := &oauthkit.DefaultResponseModeClient{
 		DefaultClient: defaultClient,
-		ResponseModes: []fosite.ResponseModeType{fosite.ResponseModeFormPost, fosite.ResponseModeFormPost, "decorated_form_post"},
+		ResponseModes: []oauthkit.ResponseModeType{oauthkit.ResponseModeFormPost, oauthkit.ResponseModeFormPost, "decorated_form_post"},
 	}
 	fositeStore.Clients["response-mode-client"] = responseModeClient
 	oauthClient.ClientID = "response-mode-client"
@@ -201,22 +201,22 @@ func decorateCheck(cf checkFunc) checkFunc {
 type decoratedFormPostResponse struct {
 }
 
-func (m *decoratedFormPostResponse) ResponseModes() fosite.ResponseModeTypes {
-	return fosite.ResponseModeTypes{"decorated_form_post"}
+func (m *decoratedFormPostResponse) ResponseModes() oauthkit.ResponseModeTypes {
+	return oauthkit.ResponseModeTypes{"decorated_form_post"}
 }
 
-func (m *decoratedFormPostResponse) WriteAuthorizeResponse(ctx context.Context, rw http.ResponseWriter, ar fosite.AuthorizeRequester, resp fosite.AuthorizeResponder) {
+func (m *decoratedFormPostResponse) WriteAuthorizeResponse(ctx context.Context, rw http.ResponseWriter, ar oauthkit.AuthorizeRequester, resp oauthkit.AuthorizeResponder) {
 	rw.Header().Add("Content-Type", "text/html;charset=UTF-8")
 	resp.AddParameter("custom_param", "foo")
-	fosite.WriteAuthorizeFormPostResponse(ar.GetRedirectURI().String(), resp.GetParameters(), fosite.GetPostFormHTMLTemplate(ctx,
-		fosite.NewOAuth2Provider(nil, new(fosite.Config))), rw)
+	oauthkit.WriteAuthorizeFormPostResponse(ar.GetRedirectURI().String(), resp.GetParameters(), oauthkit.GetPostFormHTMLTemplate(ctx,
+		oauthkit.NewOAuth2Provider(nil, new(oauthkit.Config))), rw)
 }
 
-func (m *decoratedFormPostResponse) WriteAuthorizeError(ctx context.Context, rw http.ResponseWriter, ar fosite.AuthorizeRequester, err error) {
-	rfcerr := fosite.ErrorToRFC6749Error(err)
+func (m *decoratedFormPostResponse) WriteAuthorizeError(ctx context.Context, rw http.ResponseWriter, ar oauthkit.AuthorizeRequester, err error) {
+	rfcerr := oauthkit.ErrorToRFC6749Error(err)
 	errors := rfcerr.ToValues()
 	errors.Set("state", ar.GetState())
 	errors.Add("custom_err_param", "bar")
-	fosite.WriteAuthorizeFormPostResponse(ar.GetRedirectURI().String(), errors, fosite.GetPostFormHTMLTemplate(ctx,
-		fosite.NewOAuth2Provider(nil, new(fosite.Config))), rw)
+	oauthkit.WriteAuthorizeFormPostResponse(ar.GetRedirectURI().String(), errors, oauthkit.GetPostFormHTMLTemplate(ctx,
+		oauthkit.NewOAuth2Provider(nil, new(oauthkit.Config))), rw)
 }

@@ -12,29 +12,29 @@ import (
 
 	"github.com/pkg/errors"
 
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit/internal"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/token/hmac"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/token/hmac"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 var hmacshaStrategy = oauth2.NewHMACSHAStrategy(
-	&hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
-	&fosite.Config{
+	&hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
+	&oauthkit.Config{
 		AccessTokenLifespan:   time.Hour * 24,
 		AuthorizeCodeLifespan: time.Hour * 24,
 	},
 )
 
 var RFC8628HMACSHAStrategy = DefaultDeviceStrategy{
-	Enigma: &hmac.HMACStrategy{Config: &fosite.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
-	Config: &fosite.Config{
+	Enigma: &hmac.HMACStrategy{Config: &oauthkit.Config{GlobalSecret: []byte("foobarfoobarfoobarfoobarfoobarfoobarfoobarfoobar")}},
+	Config: &oauthkit.Config{
 		DeviceAndUserCodeLifespan: time.Minute * 30,
 	},
 }
@@ -56,102 +56,102 @@ func TestDeviceUserCode_HandleTokenEndpointRequest(t *testing.T) {
 				CoreStorage:             store,
 				AccessTokenStrategy:     strategy.CoreStrategy,
 				RefreshTokenStrategy:    strategy.CoreStrategy,
-				Config: &fosite.Config{
-					ScopeStrategy:             fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy:  fosite.DefaultAudienceMatchingStrategy,
+				Config: &oauthkit.Config{
+					ScopeStrategy:             oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy:  oauthkit.DefaultAudienceMatchingStrategy,
 					DeviceAndUserCodeLifespan: time.Minute,
 				},
 			}
 
 			testCases := []struct {
 				description string
-				areq        *fosite.AccessRequest
-				authreq     *fosite.DeviceRequest
-				setup       func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest)
-				check       func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest)
+				areq        *oauthkit.AccessRequest
+				authreq     *oauthkit.DeviceRequest
+				setup       func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest)
+				check       func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest)
 				expectErr   error
 			}{
 				{
 					description: "should fail because not responsible for handling the request",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					expectErr: fosite.ErrUnknownRequest,
+					expectErr: oauthkit.ErrUnknownRequest,
 				},
 				{
 					description: "should fail because client is not granted the correct grant type",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{""},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					expectErr: fosite.ErrUnauthorizedClient,
+					expectErr: oauthkit.ErrUnauthorizedClient,
 				},
 				{
 					description: "should fail because device code could not be retrieved",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, _ *fosite.DeviceRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, _ *oauthkit.DeviceRequest) {
 						deviceCode, _, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						areq.Form = url.Values{"device_code": {deviceCode}}
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
 					description: "should fail because user has not completed the browser flow",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeUnused,
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeUnused,
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							RequestedScope: fosite.Arguments{"foo"},
-							GrantedScope:   fosite.Arguments{"foo"},
-							Session: &fosite.DefaultSession{
-								ExpiresAt: map[fosite.TokenType]time.Time{
-									fosite.DeviceCode: time.Now().Add(-time.Hour).UTC(),
+							RequestedScope: oauthkit.Arguments{"foo"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							Session: &oauthkit.DefaultSession{
+								ExpiresAt: map[oauthkit.TokenType]time.Time{
+									oauthkit.DeviceCode: time.Now().Add(-time.Hour).UTC(),
 								},
 							},
 							RequestedAt: time.Now().Add(-2 * time.Hour).UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest) {
 						code, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						_, userCodeSignature, err := strategy.GenerateUserCode(context.TODO())
@@ -160,38 +160,38 @@ func TestDeviceUserCode_HandleTokenEndpointRequest(t *testing.T) {
 
 						require.NoError(t, store.CreateDeviceAuthSession(context.TODO(), signature, userCodeSignature, authreq))
 					},
-					expectErr: fosite.ErrAuthorizationPending,
+					expectErr: oauthkit.ErrAuthorizationPending,
 				},
 				{
 					description: "should fail because device code has expired",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							GrantedScope: fosite.Arguments{"foo", "offline"},
-							Session:      &fosite.DefaultSession{},
+							GrantedScope: oauthkit.Arguments{"foo", "offline"},
+							Session:      &oauthkit.DefaultSession{},
 							RequestedAt:  time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeAccepted,
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
-							RequestedScope: fosite.Arguments{"foo"},
-							GrantedScope:   fosite.Arguments{"foo"},
-							Session: &fosite.DefaultSession{
-								ExpiresAt: map[fosite.TokenType]time.Time{
-									fosite.DeviceCode: time.Now().Add(-time.Hour).UTC(),
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeAccepted,
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
+							RequestedScope: oauthkit.Arguments{"foo"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							Session: &oauthkit.DefaultSession{
+								ExpiresAt: map[oauthkit.TokenType]time.Time{
+									oauthkit.DeviceCode: time.Now().Add(-time.Hour).UTC(),
 								},
 							},
 							RequestedAt: time.Now().Add(-2 * time.Hour).UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest) {
 						code, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						_, userCodeSignature, err := strategy.GenerateUserCode(context.TODO())
@@ -200,35 +200,35 @@ func TestDeviceUserCode_HandleTokenEndpointRequest(t *testing.T) {
 
 						require.NoError(t, store.CreateDeviceAuthSession(context.TODO(), signature, userCodeSignature, authreq))
 					},
-					expectErr: fosite.ErrDeviceExpiredToken,
+					expectErr: oauthkit.ErrDeviceExpiredToken,
 				},
 				{
 					description: "should fail because client mismatch",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeAccepted,
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "bar"},
-							RequestedScope: fosite.Arguments{"foo"},
-							GrantedScope:   fosite.Arguments{"foo"},
-							Session: &fosite.DefaultSession{
-								ExpiresAt: map[fosite.TokenType]time.Time{
-									fosite.DeviceCode: time.Now().Add(time.Hour).UTC(),
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeAccepted,
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "bar"},
+							RequestedScope: oauthkit.Arguments{"foo"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							Session: &oauthkit.DefaultSession{
+								ExpiresAt: map[oauthkit.TokenType]time.Time{
+									oauthkit.DeviceCode: time.Now().Add(time.Hour).UTC(),
 								},
 							},
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest) {
 						token, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						_, userCodeSignature, err := strategy.GenerateUserCode(context.TODO())
@@ -237,35 +237,35 @@ func TestDeviceUserCode_HandleTokenEndpointRequest(t *testing.T) {
 
 						require.NoError(t, store.CreateDeviceAuthSession(context.TODO(), signature, userCodeSignature, authreq))
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
 					description: "should pass",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeAccepted,
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeAccepted,
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
 								ID:         "foo",
 								GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							RequestedScope: fosite.Arguments{"foo"},
-							GrantedScope:   fosite.Arguments{"foo"},
-							Session:        &fosite.DefaultSession{},
+							RequestedScope: oauthkit.Arguments{"foo"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							Session:        &oauthkit.DefaultSession{},
 							RequestedAt:    time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest) {
 						token, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						_, userCodeSignature, err := strategy.GenerateUserCode(context.TODO())
@@ -317,31 +317,31 @@ func TestDeviceUserCode_HandleTokenEndpointRequest_RateLimiting(t *testing.T) {
 				CoreStorage:             store,
 				AccessTokenStrategy:     strategy.CoreStrategy,
 				RefreshTokenStrategy:    strategy.CoreStrategy,
-				Config: &fosite.Config{
-					ScopeStrategy:             fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy:  fosite.DefaultAudienceMatchingStrategy,
+				Config: &oauthkit.Config{
+					ScopeStrategy:             oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy:  oauthkit.DefaultAudienceMatchingStrategy,
 					DeviceAndUserCodeLifespan: time.Minute,
 				},
 			}
-			areq := &fosite.AccessRequest{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-				Request: fosite.Request{
+			areq := &oauthkit.AccessRequest{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+				Request: oauthkit.Request{
 					Form: url.Values{},
-					Client: &fosite.DefaultClient{
+					Client: &oauthkit.DefaultClient{
 						ID:         "foo",
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 					},
-					Session:     &fosite.DefaultSession{},
+					Session:     &oauthkit.DefaultSession{},
 					RequestedAt: time.Now().UTC(),
 				},
 			}
-			authreq := &fosite.DeviceRequest{
-				UserCodeState: fosite.UserCodeAccepted,
-				Request: fosite.Request{
-					Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
-					RequestedScope: fosite.Arguments{"foo"},
-					GrantedScope:   fosite.Arguments{"foo"},
-					Session:        &fosite.DefaultSession{},
+			authreq := &oauthkit.DeviceRequest{
+				UserCodeState: oauthkit.UserCodeAccepted,
+				Request: oauthkit.Request{
+					Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
+					RequestedScope: oauthkit.Arguments{"foo"},
+					GrantedScope:   oauthkit.Arguments{"foo"},
+					Session:        &oauthkit.DefaultSession{},
 					RequestedAt:    time.Now().UTC(),
 				},
 			}
@@ -356,7 +356,7 @@ func TestDeviceUserCode_HandleTokenEndpointRequest_RateLimiting(t *testing.T) {
 			err = h.HandleTokenEndpointRequest(context.Background(), areq)
 			require.NoError(t, err, "%+v", err)
 			err = h.HandleTokenEndpointRequest(context.Background(), areq)
-			require.Error(t, fosite.ErrSlowDown, err)
+			require.Error(t, oauthkit.ErrSlowDown, err)
 			time.Sleep(10 * time.Second)
 			err = h.HandleTokenEndpointRequest(context.Background(), areq)
 			require.NoError(t, err, "%+v", err)
@@ -376,70 +376,70 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 
 			testCases := []struct {
 				description string
-				areq        *fosite.AccessRequest
-				authreq     *fosite.DeviceRequest
-				setup       func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest, config *fosite.Config)
-				check       func(t *testing.T, aresp *fosite.AccessResponse)
+				areq        *oauthkit.AccessRequest
+				authreq     *oauthkit.DeviceRequest
+				setup       func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest, config *oauthkit.Config)
+				check       func(t *testing.T, aresp *oauthkit.AccessResponse)
 				expectErr   error
 			}{
 				{
 					description: "should fail because not responsible for handling the request",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"authorization_code"},
-						Request: fosite.Request{
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"authorization_code"},
+						Request: oauthkit.Request{
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					expectErr: fosite.ErrUnknownRequest,
+					expectErr: oauthkit.ErrUnknownRequest,
 				},
 				{
 					description: "should fail because device code cannot be retrieved",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, _ *fosite.DeviceRequest, _ *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, _ *oauthkit.DeviceRequest, _ *oauthkit.Config) {
 						code, _, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						areq.Form.Set("device_code", code)
 					},
-					expectErr: fosite.ErrServerError,
+					expectErr: oauthkit.ErrServerError,
 				},
 				{
 					description: "should pass with offline scope and refresh token grant type",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeAccepted,
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
-							RequestedScope: fosite.Arguments{"foo", "bar", "offline"},
-							GrantedScope:   fosite.Arguments{"foo", "offline"},
-							Session:        &fosite.DefaultSession{},
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeAccepted,
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
+							RequestedScope: oauthkit.Arguments{"foo", "bar", "offline"},
+							GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+							Session:        &oauthkit.DefaultSession{},
 							RequestedAt:    time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest, _ *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest, _ *oauthkit.Config) {
 						code, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						_, userCodeSignature, err := strategy.GenerateUserCode(context.TODO())
@@ -448,7 +448,7 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 
 						require.NoError(t, store.CreateDeviceAuthSession(context.TODO(), signature, userCodeSignature, authreq))
 					},
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.NotEmpty(t, aresp.GetExtra("refresh_token"))
@@ -458,28 +458,28 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 				},
 				{
 					description: "should pass with refresh token grant type",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeAccepted,
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
-							RequestedScope: fosite.Arguments{"foo", "bar"},
-							GrantedScope:   fosite.Arguments{"foo"},
-							Session:        &fosite.DefaultSession{},
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeAccepted,
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
+							RequestedScope: oauthkit.Arguments{"foo", "bar"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							Session:        &oauthkit.DefaultSession{},
 							RequestedAt:    time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest, config *oauthkit.Config) {
 						config.RefreshTokenScopes = []string{}
 						code, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
@@ -489,7 +489,7 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 
 						require.NoError(t, store.CreateDeviceAuthSession(context.TODO(), signature, userCodeSignature, authreq))
 					},
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.NotEmpty(t, aresp.GetExtra("refresh_token"))
@@ -499,28 +499,28 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 				},
 				{
 					description: "pass and response should not have refresh token",
-					areq: &fosite.AccessRequest{
-						GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-						Request: fosite.Request{
+					areq: &oauthkit.AccessRequest{
+						GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+						Request: oauthkit.Request{
 							Form: url.Values{},
-							Client: &fosite.DefaultClient{
-								GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+							Client: &oauthkit.DefaultClient{
+								GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
 							},
-							Session:     &fosite.DefaultSession{},
+							Session:     &oauthkit.DefaultSession{},
 							RequestedAt: time.Now().UTC(),
 						},
 					},
-					authreq: &fosite.DeviceRequest{
-						UserCodeState: fosite.UserCodeAccepted,
-						Request: fosite.Request{
-							Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
-							RequestedScope: fosite.Arguments{"foo", "bar"},
-							GrantedScope:   fosite.Arguments{"foo"},
-							Session:        &fosite.DefaultSession{},
+					authreq: &oauthkit.DeviceRequest{
+						UserCodeState: oauthkit.UserCodeAccepted,
+						Request: oauthkit.Request{
+							Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
+							RequestedScope: oauthkit.Arguments{"foo", "bar"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							Session:        &oauthkit.DefaultSession{},
 							RequestedAt:    time.Now().UTC(),
 						},
 					},
-					setup: func(t *testing.T, areq *fosite.AccessRequest, authreq *fosite.DeviceRequest, config *fosite.Config) {
+					setup: func(t *testing.T, areq *oauthkit.AccessRequest, authreq *oauthkit.DeviceRequest, config *oauthkit.Config) {
 						code, signature, err := strategy.GenerateDeviceCode(context.TODO())
 						require.NoError(t, err)
 						_, userCodeSignature, err := strategy.GenerateUserCode(context.TODO())
@@ -529,7 +529,7 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 
 						require.NoError(t, store.CreateDeviceAuthSession(context.TODO(), signature, userCodeSignature, authreq))
 					},
-					check: func(t *testing.T, aresp *fosite.AccessResponse) {
+					check: func(t *testing.T, aresp *oauthkit.AccessResponse) {
 						assert.NotEmpty(t, aresp.AccessToken)
 						assert.Equal(t, "bearer", aresp.TokenType)
 						assert.Empty(t, aresp.GetExtra("refresh_token"))
@@ -541,9 +541,9 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 
 			for _, testCase := range testCases {
 				t.Run("case="+testCase.description, func(t *testing.T) {
-					config := &fosite.Config{
-						ScopeStrategy:            fosite.HierarchicScopeStrategy,
-						AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+					config := &oauthkit.Config{
+						ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+						AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 						AccessTokenLifespan:      time.Minute,
 						RefreshTokenScopes:       []string{"offline"},
 					}
@@ -562,7 +562,7 @@ func TestDeviceUserCode_PopulateTokenEndpointResponse(t *testing.T) {
 						testCase.setup(t, testCase.areq, testCase.authreq, config)
 					}
 
-					aresp := fosite.NewAccessResponse()
+					aresp := oauthkit.NewAccessResponse()
 					err := h.PopulateTokenEndpointResponse(context.TODO(), testCase.areq, aresp)
 
 					if testCase.expectErr != nil {
@@ -587,28 +587,28 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 	strategy := hmacshaStrategy
 	deviceStrategy := RFC8628HMACSHAStrategy
 
-	authreq := &fosite.DeviceRequest{
-		UserCodeState: fosite.UserCodeAccepted,
-		Request: fosite.Request{
-			Client:         &fosite.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
-			RequestedScope: fosite.Arguments{"foo", "offline"},
-			GrantedScope:   fosite.Arguments{"foo", "offline"},
-			Session:        &fosite.DefaultSession{},
+	authreq := &oauthkit.DeviceRequest{
+		UserCodeState: oauthkit.UserCodeAccepted,
+		Request: oauthkit.Request{
+			Client:         &oauthkit.DefaultClient{ID: "foo", GrantTypes: []string{"urn:ietf:params:oauth:grant-type:device_code"}},
+			RequestedScope: oauthkit.Arguments{"foo", "offline"},
+			GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+			Session:        &oauthkit.DefaultSession{},
 			RequestedAt:    time.Now().UTC(),
 		},
 	}
 
-	areq := &fosite.AccessRequest{
-		GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
-		Request: fosite.Request{
-			Client: &fosite.DefaultClient{
-				GrantTypes: fosite.Arguments{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
+	areq := &oauthkit.AccessRequest{
+		GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code"},
+		Request: oauthkit.Request{
+			Client: &oauthkit.DefaultClient{
+				GrantTypes: oauthkit.Arguments{"urn:ietf:params:oauth:grant-type:device_code", "refresh_token"},
 			},
-			Session:     &fosite.DefaultSession{},
+			Session:     &oauthkit.DefaultSession{},
 			RequestedAt: time.Now().UTC(),
 		},
 	}
-	aresp := fosite.NewAccessResponse()
+	aresp := oauthkit.NewAccessResponse()
 	propagatedContext := context.Background()
 
 	code, _, err := deviceStrategy.GenerateDeviceCode(context.Background())
@@ -684,7 +684,7 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "transaction should be rolled back if `CreateAccessTokenSession` returns an error",
@@ -714,7 +714,7 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be created",
@@ -729,7 +729,7 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					BeginTX(propagatedContext).
 					Return(nil, errors.New("Whoops, unable to create transaction!"))
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be rolled back",
@@ -754,7 +754,7 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(errors.New("Whoops, unable to rollback transaction!")).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be committed",
@@ -794,7 +794,7 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 	}
 
@@ -818,9 +818,9 @@ func TestDeviceUserCodeTransactional_HandleTokenEndpointRequest(t *testing.T) {
 				},
 				AccessTokenStrategy:  strategy,
 				RefreshTokenStrategy: strategy,
-				Config: &fosite.Config{
-					ScopeStrategy:             fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy:  fosite.DefaultAudienceMatchingStrategy,
+				Config: &oauthkit.Config{
+					ScopeStrategy:             oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy:  oauthkit.DefaultAudienceMatchingStrategy,
 					DeviceAndUserCodeLifespan: time.Minute,
 				},
 			}

@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit/storage"
 )
 
 type mockCodeStrategy struct {
@@ -27,24 +27,24 @@ func (m *mockCodeStrategy) AuthorizeCodeSignature(ctx context.Context, token str
 	return m.signature
 }
 
-func (m *mockCodeStrategy) GenerateAuthorizeCode(ctx context.Context, requester fosite.Requester) (token string, signature string, err error) {
+func (m *mockCodeStrategy) GenerateAuthorizeCode(ctx context.Context, requester oauthkit.Requester) (token string, signature string, err error) {
 	return "", "", nil
 }
 
-func (m *mockCodeStrategy) ValidateAuthorizeCode(ctx context.Context, requester fosite.Requester, token string) (err error) {
+func (m *mockCodeStrategy) ValidateAuthorizeCode(ctx context.Context, requester oauthkit.Requester, token string) (err error) {
 	return nil
 }
 
 func TestPKCEHandleAuthorizeEndpointRequest(t *testing.T) {
-	var config fosite.Config
+	var config oauthkit.Config
 	h := &Handler{
 		Storage:               storage.NewMemoryStore(),
 		AuthorizeCodeStrategy: oauth2.NewHMACSHAStrategy(nil, nil),
 		Config:                &config,
 	}
-	w := fosite.NewAuthorizeResponse()
-	r := fosite.NewAuthorizeRequest()
-	c := &fosite.DefaultClient{}
+	w := oauthkit.NewAuthorizeResponse()
+	r := oauthkit.NewAuthorizeRequest()
+	c := &oauthkit.DefaultClient{}
 	r.Client = c
 
 	w.AddParameter("code", "foo")
@@ -52,13 +52,13 @@ func TestPKCEHandleAuthorizeEndpointRequest(t *testing.T) {
 	r.Form.Add("code_challenge", "challenge")
 	r.Form.Add("code_challenge_method", "plain")
 
-	r.ResponseTypes = fosite.Arguments{}
+	r.ResponseTypes = oauthkit.Arguments{}
 	require.NoError(t, h.HandleAuthorizeEndpointRequest(context.Background(), r, w))
 
-	r.ResponseTypes = fosite.Arguments{"code"}
+	r.ResponseTypes = oauthkit.Arguments{"code"}
 	require.Error(t, h.HandleAuthorizeEndpointRequest(context.Background(), r, w))
 
-	r.ResponseTypes = fosite.Arguments{"code", "id_token"}
+	r.ResponseTypes = oauthkit.Arguments{"code", "id_token"}
 	require.Error(t, h.HandleAuthorizeEndpointRequest(context.Background(), r, w))
 
 	c.Public = true
@@ -84,9 +84,9 @@ func TestPKCEHandleAuthorizeEndpointRequest(t *testing.T) {
 func TestPKCEHandlerValidate(t *testing.T) {
 	s := storage.NewMemoryStore()
 	ms := &mockCodeStrategy{}
-	config := &fosite.Config{}
+	config := &oauthkit.Config{}
 	h := &Handler{Storage: s, AuthorizeCodeStrategy: ms, Config: config}
-	pc := &fosite.DefaultClient{Public: true}
+	pc := &oauthkit.DefaultClient{Public: true}
 
 	s256verifier := "KGCt4m8AmjUvIR5ArTByrmehjtbxn1A49YpTZhsH8N7fhDr7LQayn9xx6mck"
 	hash := sha256.New()
@@ -104,12 +104,12 @@ func TestPKCEHandlerValidate(t *testing.T) {
 		code          string
 		expectErr     error
 		expectErrDesc string
-		client        *fosite.DefaultClient
+		client        *oauthkit.DefaultClient
 	}{
 		{
 			d:             "fails because not auth code flow",
 			grant:         "not_authorization_code",
-			expectErr:     fosite.ErrUnknownRequest,
+			expectErr:     oauthkit.ErrUnknownRequest,
 			expectErrDesc: "The handler is not responsible for this request.",
 		},
 		{
@@ -118,7 +118,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			challenge:   "foofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoo",
 			verifier:    "foofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoo",
 			method:      "plain",
-			client:      &fosite.DefaultClient{Public: false},
+			client:      &oauthkit.DefaultClient{Public: false},
 			enablePlain: true,
 			force:       true,
 			code:        "valid-code-1",
@@ -129,7 +129,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			code:          "invalid-code-2",
 			verifier:      "foofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoofoo",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. Unable to find initial PKCE data tied to this request not_found",
 		},
 		{
@@ -144,7 +144,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			challenge:     "foo",
 			client:        pc,
 			code:          "valid-code-4",
-			expectErr:     fosite.ErrInvalidRequest,
+			expectErr:     oauthkit.ErrInvalidRequest,
 			expectErrDesc: "The request is missing a required parameter, includes an invalid parameter value, includes a parameter more than once, or is otherwise malformed. Clients must use code_challenge_method=S256, plain is not allowed. The server is configured in a way that enforces PKCE S256 as challenge method for clients.",
 		},
 		{
@@ -177,7 +177,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			enablePlain:   true,
 			code:          "valid-code-7",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code challenge did not match the code verifier.",
 		},
 		{
@@ -188,7 +188,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			enablePlain:   true,
 			code:          "valid-code-8",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code challenge did not match the code verifier.",
 		},
 		{
@@ -200,7 +200,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			force:         true,
 			code:          "valid-code-9",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code verifier must be at least 43 characters.",
 		},
 		{
@@ -212,7 +212,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			force:         true,
 			code:          "valid-code-10",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code verifier can not be longer than 128 characters.",
 		},
 		{
@@ -224,7 +224,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			force:         true,
 			code:          "valid-code-11",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code verifier must only contain [a-Z], [0-9], '-', '.', '_', '~'.",
 		},
 		{
@@ -236,7 +236,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			force:         true,
 			code:          "valid-code-12",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code challenge did not match the code verifier.",
 		},
 		{
@@ -261,7 +261,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			client:        pc,
 			code:          "valid-code-15",
 			verifier:      "Zm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9v",
-			expectErr:     fosite.ErrInvalidGrant,
+			expectErr:     oauthkit.ErrInvalidGrant,
 			expectErrDesc: "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client. The PKCE code verifier was provided but the code challenge was absent from the authorization request.",
 		},
 	} {
@@ -269,7 +269,7 @@ func TestPKCEHandlerValidate(t *testing.T) {
 			config.EnablePKCEPlainChallengeMethod = tc.enablePlain
 			config.EnforcePKCE = tc.force
 			ms.signature = tc.code
-			ar := fosite.NewAuthorizeRequest()
+			ar := oauthkit.NewAuthorizeRequest()
 
 			if len(tc.challenge) != 0 {
 				ar.Form.Add("code_challenge", tc.challenge)
@@ -283,9 +283,9 @@ func TestPKCEHandlerValidate(t *testing.T) {
 
 			require.NoError(t, s.CreatePKCERequestSession(context.Background(), fmt.Sprintf("valid-code-%d", k), ar))
 
-			r := fosite.NewAccessRequest(nil)
+			r := oauthkit.NewAccessRequest(nil)
 			r.Client = tc.client
-			r.GrantTypes = fosite.Arguments{tc.grant}
+			r.GrantTypes = oauthkit.Arguments{tc.grant}
 
 			if len(tc.verifier) != 0 {
 				r.Form.Add("code_verifier", tc.verifier)
@@ -315,7 +315,7 @@ func TestPKCEHandleTokenEndpointRequest(t *testing.T) {
 		challenge   string
 		method      string
 		expectErr   bool
-		client      *fosite.DefaultClient
+		client      *oauthkit.DefaultClient
 	}{
 		{
 			d: "should pass because pkce is not enforced",
@@ -335,7 +335,7 @@ func TestPKCEHandleTokenEndpointRequest(t *testing.T) {
 		{
 			d:           "should fail because forcePublic is enabled, the client is public, and no challenge was given",
 			forcePublic: true,
-			client:      &fosite.DefaultClient{Public: true},
+			client:      &oauthkit.DefaultClient{Public: true},
 			expectErr:   true,
 			method:      "S256",
 		},
@@ -368,14 +368,14 @@ func TestPKCEHandleTokenEndpointRequest(t *testing.T) {
 		{
 			d:           "should pass because forcePublic is enabled with challenge given and method is S256",
 			forcePublic: true,
-			client:      &fosite.DefaultClient{Public: true},
+			client:      &oauthkit.DefaultClient{Public: true},
 			method:      "S256",
 			challenge:   "challenge",
 		},
 	} {
 		t.Run(fmt.Sprintf("case=%d/description=%s", k, tc.d), func(t *testing.T) {
 			h := &Handler{
-				Config: &fosite.Config{
+				Config: &oauthkit.Config{
 					EnforcePKCE:                    tc.force,
 					EnforcePKCEForPublicClients:    tc.forcePublic,
 					EnablePKCEPlainChallengeMethod: tc.enablePlain,
@@ -396,7 +396,7 @@ func newtesterr(err error) error {
 		return nil
 	}
 
-	var e *fosite.RFC6749Error
+	var e *oauthkit.RFC6749Error
 	if errors.As(err, &e) {
 		return &testerr{e}
 	}
@@ -405,7 +405,7 @@ func newtesterr(err error) error {
 }
 
 type testerr struct {
-	*fosite.RFC6749Error
+	*oauthkit.RFC6749Error
 }
 
 func (e *testerr) Error() string {

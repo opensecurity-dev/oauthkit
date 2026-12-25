@@ -8,7 +8,7 @@ import (
 
 	"github.com/ory/x/errorsx"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 )
 
 type OpenIDConnectExplicitHandler struct {
@@ -17,14 +17,14 @@ type OpenIDConnectExplicitHandler struct {
 	OpenIDConnectRequestValidator *OpenIDConnectRequestValidator
 
 	Config interface {
-		fosite.IDTokenLifespanProvider
+		oauthkit.IDTokenLifespanProvider
 	}
 
 	*IDTokenHandleHelper
 }
 
-var _ fosite.AuthorizeEndpointHandler = (*OpenIDConnectExplicitHandler)(nil)
-var _ fosite.TokenEndpointHandler = (*OpenIDConnectExplicitHandler)(nil)
+var _ oauthkit.AuthorizeEndpointHandler = (*OpenIDConnectExplicitHandler)(nil)
+var _ oauthkit.TokenEndpointHandler = (*OpenIDConnectExplicitHandler)(nil)
 
 var oidcParameters = []string{"grant_type",
 	"max_age",
@@ -34,17 +34,17 @@ var oidcParameters = []string{"grant_type",
 	"nonce",
 }
 
-func (c *OpenIDConnectExplicitHandler) HandleAuthorizeEndpointRequest(ctx context.Context, ar fosite.AuthorizeRequester, resp fosite.AuthorizeResponder) error {
+func (c *OpenIDConnectExplicitHandler) HandleAuthorizeEndpointRequest(ctx context.Context, ar oauthkit.AuthorizeRequester, resp oauthkit.AuthorizeResponder) error {
 	if !(ar.GetGrantedScopes().Has("openid") && ar.GetResponseTypes().ExactOne("code")) {
 		return nil
 	}
 
 	//if !ar.GetClient().GetResponseTypes().Has("id_token", "code") {
-	//	return errorsx.WithStack(fosite.ErrInvalidRequest.WithDebug("The client is not allowed to use response type id_token and code"))
+	//	return errorsx.WithStack(oauthkit.ErrInvalidRequest.WithDebug("The client is not allowed to use response type id_token and code"))
 	//}
 
 	if len(resp.GetCode()) == 0 {
-		return errorsx.WithStack(fosite.ErrMisconfiguration.WithDebug("The authorization code has not been issued yet, indicating a broken code configuration."))
+		return errorsx.WithStack(oauthkit.ErrMisconfiguration.WithDebug("The authorization code has not been issued yet, indicating a broken code configuration."))
 	}
 
 	// This ensures that the 'redirect_uri' parameter is present for OpenID Connect 1.0 authorization requests as per:
@@ -56,7 +56,7 @@ func (c *OpenIDConnectExplicitHandler) HandleAuthorizeEndpointRequest(ctx contex
 	// Note: as per the Hybrid Flow documentation the Hybrid Flow has the same requirements as the Authorization Code Flow.
 	rawRedirectURI := ar.GetRequestForm().Get("redirect_uri")
 	if len(rawRedirectURI) == 0 {
-		return errorsx.WithStack(fosite.ErrInvalidRequest.WithHint("The 'redirect_uri' parameter is required when using OpenID Connect 1.0."))
+		return errorsx.WithStack(oauthkit.ErrInvalidRequest.WithHint("The 'redirect_uri' parameter is required when using OpenID Connect 1.0."))
 	}
 
 	if err := c.OpenIDConnectRequestValidator.ValidatePrompt(ctx, ar); err != nil {
@@ -64,7 +64,7 @@ func (c *OpenIDConnectExplicitHandler) HandleAuthorizeEndpointRequest(ctx contex
 	}
 
 	if err := c.OpenIDConnectRequestStorage.CreateOpenIDConnectSession(ctx, resp.GetCode(), ar.Sanitize(oidcParameters)); err != nil {
-		return errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
+		return errorsx.WithStack(oauthkit.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 	}
 
 	// there is no need to check for https, because it has already been checked by core.explicit

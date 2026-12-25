@@ -4,12 +4,12 @@
 package compose
 
 import (
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/par"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/par"
 )
 
 // PushedAuthorizeHandlerFactory creates the basic PAR handler
-func PushedAuthorizeHandlerFactory(config fosite.Configurator, storage interface{}, strategy interface{}) interface{} {
+func PushedAuthorizeHandlerFactory(config oauthkit.Configurator, storage interface{}, strategy interface{}) interface{} {
 	return &par.PushedAuthorizeHandler{
 		Storage: storage,
 		Config:  config,

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ory/fosite"
+	"github.com/opensecurity-dev/oauthkit"
 )
 
 func TestMemoryStore_Authenticate(t *testing.T) {
@@ -43,7 +43,7 @@ func TestMemoryStore_Authenticate(t *testing.T) {
 				},
 			},
 			// ResourceOwnerPasswordCredentialsGrantHandler expects ErrNotFound
-			wantErr: fosite.ErrNotFound,
+			wantErr: oauthkit.ErrNotFound,
 		},
 	}
 	for _, tt := range tests {

@@ -12,22 +12,22 @@ import (
 
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit/internal"
 
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/storage"
 )
 
 func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
-	var areq *fosite.AccessRequest
-	sess := &fosite.DefaultSession{Subject: "othersub"}
-	expiredSess := &fosite.DefaultSession{
-		ExpiresAt: map[fosite.TokenType]time.Time{
-			fosite.RefreshToken: time.Now().UTC().Add(-time.Hour),
+	var areq *oauthkit.AccessRequest
+	sess := &oauthkit.DefaultSession{Subject: "othersub"}
+	expiredSess := &oauthkit.DefaultSession{
+		ExpiresAt: map[oauthkit.TokenType]time.Time{
+			oauthkit.RefreshToken: time.Now().UTC().Add(-time.Hour),
 		},
 	}
 
@@ -39,68 +39,68 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 			var handler *RefreshTokenGrantHandler
 			for _, c := range []struct {
 				description string
-				setup       func(config *fosite.Config)
+				setup       func(config *oauthkit.Config)
 				expectErr   error
 				expect      func(t *testing.T)
 			}{
 				{
 					description: "should fail because not responsible",
-					expectErr:   fosite.ErrUnknownRequest,
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"123"}
+					expectErr:   oauthkit.ErrUnknownRequest,
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"123"}
 					},
 				},
 				{
 					description: "should fail because token invalid",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{GrantTypes: fosite.Arguments{"refresh_token"}}
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{GrantTypes: oauthkit.Arguments{"refresh_token"}}
 
 						areq.Form.Add("refresh_token", "some.refreshtokensig")
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
 					description: "should fail because token is valid but does not exist",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{GrantTypes: fosite.Arguments{"refresh_token"}}
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{GrantTypes: oauthkit.Arguments{"refresh_token"}}
 
 						token, _, err := strategy.GenerateRefreshToken(context.Background(), nil)
 						require.NoError(t, err)
 						areq.Form.Add("refresh_token", token)
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
 					description: "should fail because client mismatches",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 						}
 
 						token, sig, err := strategy.GenerateRefreshToken(context.Background(), nil)
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
-							Client:       &fosite.DefaultClient{ID: ""},
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
+							Client:       &oauthkit.DefaultClient{ID: ""},
 							GrantedScope: []string{"offline"},
 							Session:      sess,
 						})
 						require.NoError(t, err)
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
 					description: "should fail because token is expired",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 							Scopes:     []string{"foo", "bar", "offline"},
 						}
 
@@ -108,50 +108,50 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo", "offline"},
-							RequestedScope: fosite.Arguments{"foo", "bar", "offline"},
+							GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+							RequestedScope: oauthkit.Arguments{"foo", "bar", "offline"},
 							Session:        expiredSess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
 						})
 						require.NoError(t, err)
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 				{
 					description: "should fail because offline scope has been granted but client no longer allowed to request it",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 						}
 
 						token, sig, err := strategy.GenerateRefreshToken(context.Background(), nil)
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo", "offline"},
-							RequestedScope: fosite.Arguments{"foo", "offline"},
+							GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+							RequestedScope: oauthkit.Arguments{"foo", "offline"},
 							Session:        sess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
 						})
 						require.NoError(t, err)
 					},
-					expectErr: fosite.ErrInvalidScope,
+					expectErr: oauthkit.ErrInvalidScope,
 				},
 				{
 					description: "should pass",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 							Scopes:     []string{"foo", "bar", "offline"},
 						}
 
@@ -162,11 +162,11 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 
 						orReqID := areq.GetID() + "_OR"
 						areq.Form.Add("or_request_id", orReqID)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
 							ID:             orReqID,
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo", "offline"},
-							RequestedScope: fosite.Arguments{"foo", "bar", "offline"},
+							GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+							RequestedScope: oauthkit.Arguments{"foo", "bar", "offline"},
 							Session:        sess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
@@ -176,36 +176,36 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 					expect: func(t *testing.T) {
 						assert.NotEqual(t, sess, areq.Session)
 						assert.NotEqual(t, time.Now().UTC().Add(-time.Hour).Round(time.Hour), areq.RequestedAt)
-						assert.Equal(t, fosite.Arguments{"foo", "offline"}, areq.GrantedScope)
-						assert.Equal(t, fosite.Arguments{"foo", "bar", "offline"}, areq.RequestedScope)
+						assert.Equal(t, oauthkit.Arguments{"foo", "offline"}, areq.GrantedScope)
+						assert.Equal(t, oauthkit.Arguments{"foo", "bar", "offline"}, areq.RequestedScope)
 						assert.NotEqual(t, url.Values{"foo": []string{"bar"}}, areq.Form)
-						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.AccessToken))
-						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.RefreshToken))
+						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.AccessToken))
+						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.RefreshToken))
 						assert.EqualValues(t, areq.Form.Get("or_request_id"), areq.GetID(), "Requester ID should be replaced based on the refresh token session")
 					},
 				},
 				{
 					description: "should pass with custom client lifespans",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClientWithCustomTokenLifespans{
-							DefaultClient: &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClientWithCustomTokenLifespans{
+							DefaultClient: &oauthkit.DefaultClient{
 								ID:         "foo",
-								GrantTypes: fosite.Arguments{"refresh_token"},
+								GrantTypes: oauthkit.Arguments{"refresh_token"},
 								Scopes:     []string{"foo", "bar", "offline"},
 							},
 						}
 
-						areq.Client.(*fosite.DefaultClientWithCustomTokenLifespans).SetTokenLifespans(&internal.TestLifespans)
+						areq.Client.(*oauthkit.DefaultClientWithCustomTokenLifespans).SetTokenLifespans(&internal.TestLifespans)
 
 						token, sig, err := strategy.GenerateRefreshToken(context.Background(), nil)
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo", "offline"},
-							RequestedScope: fosite.Arguments{"foo", "bar", "offline"},
+							GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+							RequestedScope: oauthkit.Arguments{"foo", "bar", "offline"},
 							Session:        sess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
@@ -215,20 +215,20 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 					expect: func(t *testing.T) {
 						assert.NotEqual(t, sess, areq.Session)
 						assert.NotEqual(t, time.Now().UTC().Add(-time.Hour).Round(time.Hour), areq.RequestedAt)
-						assert.Equal(t, fosite.Arguments{"foo", "offline"}, areq.GrantedScope)
-						assert.Equal(t, fosite.Arguments{"foo", "bar", "offline"}, areq.RequestedScope)
+						assert.Equal(t, oauthkit.Arguments{"foo", "offline"}, areq.GrantedScope)
+						assert.Equal(t, oauthkit.Arguments{"foo", "bar", "offline"}, areq.RequestedScope)
 						assert.NotEqual(t, url.Values{"foo": []string{"bar"}}, areq.Form)
-						internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.RefreshTokenGrantAccessTokenLifespan).UTC(), areq.GetSession().GetExpiresAt(fosite.AccessToken), time.Minute)
-						internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.RefreshTokenGrantRefreshTokenLifespan).UTC(), areq.GetSession().GetExpiresAt(fosite.RefreshToken), time.Minute)
+						internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.RefreshTokenGrantAccessTokenLifespan).UTC(), areq.GetSession().GetExpiresAt(oauthkit.AccessToken), time.Minute)
+						internal.RequireEqualTime(t, time.Now().Add(*internal.TestLifespans.RefreshTokenGrantRefreshTokenLifespan).UTC(), areq.GetSession().GetExpiresAt(oauthkit.RefreshToken), time.Minute)
 					},
 				},
 				{
 					description: "should fail without offline scope",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 							Scopes:     []string{"foo", "bar"},
 						}
 
@@ -236,26 +236,26 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo"},
-							RequestedScope: fosite.Arguments{"foo", "bar"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							RequestedScope: oauthkit.Arguments{"foo", "bar"},
 							Session:        sess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
 						})
 						require.NoError(t, err)
 					},
-					expectErr: fosite.ErrScopeNotGranted,
+					expectErr: oauthkit.ErrScopeNotGranted,
 				},
 				{
 					description: "should pass without offline scope when configured to allow refresh tokens",
-					setup: func(config *fosite.Config) {
+					setup: func(config *oauthkit.Config) {
 						config.RefreshTokenScopes = []string{}
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 							Scopes:     []string{"foo", "bar"},
 						}
 
@@ -263,10 +263,10 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &fosite.Request{
+						err = store.CreateRefreshTokenSession(context.Background(), sig, "", &oauthkit.Request{
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo"},
-							RequestedScope: fosite.Arguments{"foo", "bar"},
+							GrantedScope:   oauthkit.Arguments{"foo"},
+							RequestedScope: oauthkit.Arguments{"foo", "bar"},
 							Session:        sess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
@@ -276,20 +276,20 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 					expect: func(t *testing.T) {
 						assert.NotEqual(t, sess, areq.Session)
 						assert.NotEqual(t, time.Now().UTC().Add(-time.Hour).Round(time.Hour), areq.RequestedAt)
-						assert.Equal(t, fosite.Arguments{"foo"}, areq.GrantedScope)
-						assert.Equal(t, fosite.Arguments{"foo", "bar"}, areq.RequestedScope)
+						assert.Equal(t, oauthkit.Arguments{"foo"}, areq.GrantedScope)
+						assert.Equal(t, oauthkit.Arguments{"foo", "bar"}, areq.RequestedScope)
 						assert.NotEqual(t, url.Values{"foo": []string{"bar"}}, areq.Form)
-						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.AccessToken))
-						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(fosite.RefreshToken))
+						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.AccessToken))
+						assert.Equal(t, time.Now().Add(time.Hour).UTC().Round(time.Second), areq.GetSession().GetExpiresAt(oauthkit.RefreshToken))
 					},
 				},
 				{
 					description: "should deny access on token reuse",
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.Client = &fosite.DefaultClient{
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.Client = &oauthkit.DefaultClient{
 							ID:         "foo",
-							GrantTypes: fosite.Arguments{"refresh_token"},
+							GrantTypes: oauthkit.Arguments{"refresh_token"},
 							Scopes:     []string{"foo", "bar", "offline"},
 						}
 
@@ -297,10 +297,10 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 						require.NoError(t, err)
 
 						areq.Form.Add("refresh_token", token)
-						req := &fosite.Request{
+						req := &oauthkit.Request{
 							Client:         areq.Client,
-							GrantedScope:   fosite.Arguments{"foo", "offline"},
-							RequestedScope: fosite.Arguments{"foo", "bar", "offline"},
+							GrantedScope:   oauthkit.Arguments{"foo", "offline"},
+							RequestedScope: oauthkit.Arguments{"foo", "bar", "offline"},
 							Session:        sess,
 							Form:           url.Values{"foo": []string{"bar"}},
 							RequestedAt:    time.Now().UTC().Add(-time.Hour).Round(time.Hour),
@@ -311,15 +311,15 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 						err = store.RevokeRefreshToken(context.Background(), req.ID)
 						require.NoError(t, err)
 					},
-					expectErr: fosite.ErrInvalidGrant,
+					expectErr: oauthkit.ErrInvalidGrant,
 				},
 			} {
 				t.Run("case="+c.description, func(t *testing.T) {
-					config := &fosite.Config{
+					config := &oauthkit.Config{
 						AccessTokenLifespan:      time.Hour,
 						RefreshTokenLifespan:     time.Hour,
-						ScopeStrategy:            fosite.HierarchicScopeStrategy,
-						AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+						ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+						AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 						RefreshTokenScopes:       []string{"offline"},
 					}
 					handler = &RefreshTokenGrantHandler{
@@ -328,7 +328,7 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 						Config:                 config,
 					}
 
-					areq = fosite.NewAccessRequest(&fosite.DefaultSession{})
+					areq = oauthkit.NewAccessRequest(&oauthkit.DefaultSession{})
 					areq.Form = url.Values{}
 					c.setup(config)
 
@@ -351,7 +351,7 @@ func TestRefreshFlow_HandleTokenEndpointRequest(t *testing.T) {
 func TestRefreshFlowTransactional_HandleTokenEndpointRequest(t *testing.T) {
 	var mockTransactional *internal.MockTransactional
 	var mockRevocationStore *internal.MockTokenRevocationStorage
-	request := fosite.NewAccessRequest(&fosite.DefaultSession{})
+	request := oauthkit.NewAccessRequest(&oauthkit.DefaultSession{})
 	propagatedContext := context.Background()
 
 	type transactionalStore struct {
@@ -367,15 +367,15 @@ func TestRefreshFlowTransactional_HandleTokenEndpointRequest(t *testing.T) {
 		{
 			description: "should revoke session on token reuse",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
-				request.Client = &fosite.DefaultClient{
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
+				request.Client = &oauthkit.DefaultClient{
 					ID:         "foo",
-					GrantTypes: fosite.Arguments{"refresh_token"},
+					GrantTypes: oauthkit.Arguments{"refresh_token"},
 				}
 				mockRevocationStore.
 					EXPECT().
 					GetRefreshTokenSession(propagatedContext, gomock.Any(), gomock.Any()).
-					Return(request, fosite.ErrInactiveToken).
+					Return(request, oauthkit.ErrInactiveToken).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -403,7 +403,7 @@ func TestRefreshFlowTransactional_HandleTokenEndpointRequest(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrInvalidGrant,
+			expectError: oauthkit.ErrInvalidGrant,
 		},
 	} {
 		t.Run(fmt.Sprintf("scenario=%s", testCase.description), func(t *testing.T) {
@@ -421,10 +421,10 @@ func TestRefreshFlowTransactional_HandleTokenEndpointRequest(t *testing.T) {
 				},
 				AccessTokenStrategy:  hmacshaStrategy,
 				RefreshTokenStrategy: hmacshaStrategy,
-				Config: &fosite.Config{
+				Config: &oauthkit.Config{
 					AccessTokenLifespan:      time.Hour,
-					ScopeStrategy:            fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+					ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 				},
 			}
 
@@ -436,8 +436,8 @@ func TestRefreshFlowTransactional_HandleTokenEndpointRequest(t *testing.T) {
 }
 
 func TestRefreshFlow_PopulateTokenEndpointResponse(t *testing.T) {
-	var areq *fosite.AccessRequest
-	var aresp *fosite.AccessResponse
+	var areq *oauthkit.AccessRequest
+	var aresp *oauthkit.AccessResponse
 
 	for k, strategy := range map[string]CoreStrategy{
 		"hmac": hmacshaStrategy,
@@ -447,24 +447,24 @@ func TestRefreshFlow_PopulateTokenEndpointResponse(t *testing.T) {
 
 			for _, c := range []struct {
 				description string
-				setup       func(config *fosite.Config)
+				setup       func(config *oauthkit.Config)
 				check       func(t *testing.T)
 				expectErr   error
 			}{
 				{
 					description: "should fail because not responsible",
-					expectErr:   fosite.ErrUnknownRequest,
-					setup: func(config *fosite.Config) {
-						areq.GrantTypes = fosite.Arguments{"313"}
+					expectErr:   oauthkit.ErrUnknownRequest,
+					setup: func(config *oauthkit.Config) {
+						areq.GrantTypes = oauthkit.Arguments{"313"}
 					},
 				},
 				{
 					description: "should pass",
-					setup: func(config *fosite.Config) {
+					setup: func(config *oauthkit.Config) {
 						areq.ID = "req-id"
-						areq.GrantTypes = fosite.Arguments{"refresh_token"}
-						areq.RequestedScope = fosite.Arguments{"foo", "bar"}
-						areq.GrantedScope = fosite.Arguments{"foo", "bar"}
+						areq.GrantTypes = oauthkit.Arguments{"refresh_token"}
+						areq.RequestedScope = oauthkit.Arguments{"foo", "bar"}
+						areq.GrantedScope = oauthkit.Arguments{"foo", "bar"}
 
 						token, signature, err := strategy.GenerateRefreshToken(context.Background(), nil)
 						require.NoError(t, err)
@@ -488,10 +488,10 @@ func TestRefreshFlow_PopulateTokenEndpointResponse(t *testing.T) {
 				},
 			} {
 				t.Run("case="+c.description, func(t *testing.T) {
-					config := &fosite.Config{
+					config := &oauthkit.Config{
 						AccessTokenLifespan:      time.Hour,
-						ScopeStrategy:            fosite.HierarchicScopeStrategy,
-						AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+						ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+						AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 					}
 					h := RefreshTokenGrantHandler{
 						TokenRevocationStorage: store,
@@ -499,9 +499,9 @@ func TestRefreshFlow_PopulateTokenEndpointResponse(t *testing.T) {
 						AccessTokenStrategy:    strategy,
 						Config:                 config,
 					}
-					areq = fosite.NewAccessRequest(&fosite.DefaultSession{})
-					aresp = fosite.NewAccessResponse()
-					areq.Client = &fosite.DefaultClient{}
+					areq = oauthkit.NewAccessRequest(&oauthkit.DefaultSession{})
+					aresp = oauthkit.NewAccessResponse()
+					areq.Client = &oauthkit.DefaultClient{}
 					areq.Form = url.Values{}
 
 					c.setup(config)
@@ -525,8 +525,8 @@ func TestRefreshFlow_PopulateTokenEndpointResponse(t *testing.T) {
 func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 	var mockTransactional *internal.MockTransactional
 	var mockRevocationStore *internal.MockTokenRevocationStorage
-	request := fosite.NewAccessRequest(&fosite.DefaultSession{})
-	response := fosite.NewAccessResponse()
+	request := oauthkit.NewAccessRequest(&oauthkit.DefaultSession{})
+	response := oauthkit.NewAccessResponse()
 	propagatedContext := context.Background()
 
 	// some storage implementation that has support for transactions, notice the embedded type `storage.Transactional`
@@ -543,7 +543,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 		{
 			description: "transaction should be committed successfully if no errors occur",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -574,7 +574,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 		{
 			description: "transaction should be rolled back if call to `RevokeAccessToken` results in an error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -591,13 +591,13 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
-			description: "should result in a fosite.ErrInvalidRequest if call to `RevokeAccessToken` results in a " +
-				"fosite.ErrSerializationFailure error",
+			description: "should result in a oauthkit.ErrInvalidRequest if call to `RevokeAccessToken` results in a " +
+				"oauthkit.ErrSerializationFailure error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -606,7 +606,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				mockRevocationStore.
 					EXPECT().
 					RotateRefreshToken(propagatedContext, gomock.Any(), gomock.Any()).
-					Return(fosite.ErrSerializationFailure).
+					Return(oauthkit.ErrSerializationFailure).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -614,12 +614,12 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrInvalidRequest,
+			expectError: oauthkit.ErrInvalidRequest,
 		},
 		{
 			description: "transaction should be rolled back if call to `RotateRefreshToken` results in an error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -636,13 +636,13 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
-			description: "should result in a fosite.ErrInvalidRequest if call to `RotateRefreshToken` results in a " +
-				"fosite.ErrSerializationFailure error",
+			description: "should result in a oauthkit.ErrInvalidRequest if call to `RotateRefreshToken` results in a " +
+				"oauthkit.ErrSerializationFailure error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -651,7 +651,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				mockRevocationStore.
 					EXPECT().
 					RotateRefreshToken(propagatedContext, gomock.Any(), gomock.Any()).
-					Return(fosite.ErrSerializationFailure).
+					Return(oauthkit.ErrSerializationFailure).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -659,11 +659,11 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrInvalidRequest,
+			expectError: oauthkit.ErrInvalidRequest,
 		},
 		{
-			description: "should result in a fosite.ErrInvalidRequest if call to `CreateAccessTokenSession` results in " +
-				"a fosite.ErrSerializationFailure error",
+			description: "should result in a oauthkit.ErrInvalidRequest if call to `CreateAccessTokenSession` results in " +
+				"a oauthkit.ErrSerializationFailure error",
 			setup: func() {
 				mockTransactional.
 					EXPECT().
@@ -678,7 +678,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				mockRevocationStore.
 					EXPECT().
 					CreateAccessTokenSession(propagatedContext, gomock.Any(), gomock.Any()).
-					Return(fosite.ErrSerializationFailure).
+					Return(oauthkit.ErrSerializationFailure).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -686,7 +686,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrInvalidRequest,
+			expectError: oauthkit.ErrInvalidRequest,
 		},
 		{
 			description: "transaction should be rolled back if call to `CreateAccessTokenSession` results in an error",
@@ -712,12 +712,12 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "transaction should be rolled back if call to `CreateRefreshTokenSession` results in an error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -744,13 +744,13 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
-			description: "should result in a fosite.ErrInvalidRequest if call to `CreateRefreshTokenSession` results in " +
-				"a fosite.ErrSerializationFailure error",
+			description: "should result in a oauthkit.ErrInvalidRequest if call to `CreateRefreshTokenSession` results in " +
+				"a oauthkit.ErrSerializationFailure error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -769,7 +769,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				mockRevocationStore.
 					EXPECT().
 					CreateRefreshTokenSession(propagatedContext, gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(fosite.ErrSerializationFailure).
+					Return(oauthkit.ErrSerializationFailure).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -777,24 +777,24 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrInvalidRequest,
+			expectError: oauthkit.ErrInvalidRequest,
 		},
 		{
 			description: "should result in a server error if transaction cannot be created",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
 					Return(nil, errors.New("Could not create transaction!")).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be rolled back",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -803,7 +803,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				mockRevocationStore.
 					EXPECT().
 					RotateRefreshToken(propagatedContext, gomock.Any(), gomock.Any()).
-					Return(fosite.ErrNotFound).
+					Return(oauthkit.ErrNotFound).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -811,12 +811,12 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(errors.New("Could not rollback transaction!")).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
 			description: "should result in a server error if transaction cannot be committed",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -848,13 +848,13 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrServerError,
+			expectError: oauthkit.ErrServerError,
 		},
 		{
-			description: "should result in a `fosite.ErrInvalidRequest` if transaction fails to commit due to a " +
-				"`fosite.ErrSerializationFailure` error",
+			description: "should result in a `oauthkit.ErrInvalidRequest` if transaction fails to commit due to a " +
+				"`oauthkit.ErrSerializationFailure` error",
 			setup: func() {
-				request.GrantTypes = fosite.Arguments{"refresh_token"}
+				request.GrantTypes = oauthkit.Arguments{"refresh_token"}
 				mockTransactional.
 					EXPECT().
 					BeginTX(propagatedContext).
@@ -878,7 +878,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				mockTransactional.
 					EXPECT().
 					Commit(propagatedContext).
-					Return(fosite.ErrSerializationFailure).
+					Return(oauthkit.ErrSerializationFailure).
 					Times(1)
 				mockTransactional.
 					EXPECT().
@@ -886,7 +886,7 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 					Return(nil).
 					Times(1)
 			},
-			expectError: fosite.ErrInvalidRequest,
+			expectError: oauthkit.ErrInvalidRequest,
 		},
 	} {
 		t.Run(fmt.Sprintf("scenario=%s", testCase.description), func(t *testing.T) {
@@ -905,10 +905,10 @@ func TestRefreshFlowTransactional_PopulateTokenEndpointResponse(t *testing.T) {
 				},
 				AccessTokenStrategy:  hmacshaStrategy,
 				RefreshTokenStrategy: hmacshaStrategy,
-				Config: &fosite.Config{
+				Config: &oauthkit.Config{
 					AccessTokenLifespan:      time.Hour,
-					ScopeStrategy:            fosite.HierarchicScopeStrategy,
-					AudienceMatchingStrategy: fosite.DefaultAudienceMatchingStrategy,
+					ScopeStrategy:            oauthkit.HierarchicScopeStrategy,
+					AudienceMatchingStrategy: oauthkit.DefaultAudienceMatchingStrategy,
 				},
 			}
 

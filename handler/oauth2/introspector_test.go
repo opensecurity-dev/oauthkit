@@ -16,18 +16,18 @@ import (
 	"github.com/stretchr/testify/require"
 	gomock "go.uber.org/mock/gomock"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/internal"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/internal"
 )
 
 func TestIntrospectToken(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	store := internal.NewMockCoreStorage(ctrl)
 	chgen := internal.NewMockCoreStrategy(ctrl)
-	areq := fosite.NewAccessRequest(nil)
+	areq := oauthkit.NewAccessRequest(nil)
 	defer ctrl.Finish()
 
-	config := &fosite.Config{}
+	config := &oauthkit.Config{}
 	v := &CoreValidator{
 		CoreStrategy: chgen,
 		CoreStorage:  store,
@@ -39,7 +39,7 @@ func TestIntrospectToken(t *testing.T) {
 		description string
 		setup       func()
 		expectErr   error
-		expectTU    fosite.TokenUse
+		expectTU    oauthkit.TokenUse
 	}{
 		{
 			description: "should fail because no bearer token set",
@@ -50,7 +50,7 @@ func TestIntrospectToken(t *testing.T) {
 				chgen.EXPECT().RefreshTokenSignature(gomock.Any(), "").Return("")
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), "", nil).Return(nil, errors.New(""))
 			},
-			expectErr: fosite.ErrRequestUnauthorized,
+			expectErr: oauthkit.ErrRequestUnauthorized,
 		},
 		{
 			description: "should fail because retrieval fails",
@@ -61,37 +61,37 @@ func TestIntrospectToken(t *testing.T) {
 				chgen.EXPECT().RefreshTokenSignature(gomock.Any(), "1234").Return("asdf")
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), "asdf", nil).Return(nil, errors.New(""))
 			},
-			expectErr: fosite.ErrRequestUnauthorized,
+			expectErr: oauthkit.ErrRequestUnauthorized,
 		},
 		{
 			description: "should fail because validation fails",
 			setup: func() {
 				store.EXPECT().GetAccessTokenSession(gomock.Any(), "asdf", nil).AnyTimes().Return(areq, nil)
-				chgen.EXPECT().ValidateAccessToken(gomock.Any(), areq, "1234").Return(errorsx.WithStack(fosite.ErrTokenExpired))
+				chgen.EXPECT().ValidateAccessToken(gomock.Any(), areq, "1234").Return(errorsx.WithStack(oauthkit.ErrTokenExpired))
 				chgen.EXPECT().RefreshTokenSignature(gomock.Any(), "1234").Return("asdf")
 				store.EXPECT().GetRefreshTokenSession(gomock.Any(), "asdf", nil).Return(nil, errors.New(""))
 			},
-			expectErr: fosite.ErrTokenExpired,
+			expectErr: oauthkit.ErrTokenExpired,
 		},
 		{
 			description: "should fail because access token invalid",
 			setup: func() {
 				config.DisableRefreshTokenValidation = true
-				chgen.EXPECT().ValidateAccessToken(gomock.Any(), areq, "1234").Return(errorsx.WithStack(fosite.ErrInvalidTokenFormat))
+				chgen.EXPECT().ValidateAccessToken(gomock.Any(), areq, "1234").Return(errorsx.WithStack(oauthkit.ErrInvalidTokenFormat))
 			},
-			expectErr: fosite.ErrInvalidTokenFormat,
+			expectErr: oauthkit.ErrInvalidTokenFormat,
 		},
 		{
 			description: "should pass",
 			setup: func() {
 				chgen.EXPECT().ValidateAccessToken(gomock.Any(), areq, "1234").Return(nil)
 			},
-			expectTU: fosite.AccessToken,
+			expectTU: oauthkit.AccessToken,
 		},
 	} {
 		t.Run(fmt.Sprintf("case=%d", k), func(t *testing.T) {
 			c.setup()
-			tu, err := v.IntrospectToken(context.Background(), fosite.AccessTokenFromRequest(httpreq), fosite.AccessToken, areq, []string{})
+			tu, err := v.IntrospectToken(context.Background(), oauthkit.AccessTokenFromRequest(httpreq), oauthkit.AccessToken, areq, []string{})
 
 			if c.expectErr != nil {
 				require.EqualError(t, err, c.expectErr.Error())
