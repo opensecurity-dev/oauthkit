@@ -23,11 +23,13 @@ func parseRequestForm(r *http.Request) error {
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, MaxRequestBodySize)
 	// ParseMultipartForm reports only ErrNotMultipart for a non-multipart
-	// body and drops ParseForm's error, so parse the form first.
-	if err := r.ParseForm(); err != nil {
+	// body and drops ParseForm's error, so parse the form first. Both reads
+	// are bounded by the MaxBytesReader above.
+	if err := r.ParseForm(); err != nil { //nolint:gosec // G120: bounded above.
 		return err
 	}
-	if err := r.ParseMultipartForm(MaxRequestBodySize); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+	err := r.ParseMultipartForm(MaxRequestBodySize) //nolint:gosec // G120: bounded above.
+	if err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		return err
 	}
 	return nil

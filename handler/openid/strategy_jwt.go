@@ -33,11 +33,11 @@ type Session interface {
 
 // IDTokenSession is a session container for the id token
 type DefaultSession struct {
-	Claims    *jwt.IDTokenClaims             `json:"id_token_claims"`
-	Headers   *jwt.Headers                   `json:"headers"`
+	Claims    *jwt.IDTokenClaims               `json:"id_token_claims"`
+	Headers   *jwt.Headers                     `json:"headers"`
 	ExpiresAt map[oauthkit.TokenType]time.Time `json:"expires_at"`
-	Username  string                         `json:"username,omitempty"`
-	Subject   string                         `json:"subject,omitempty"`
+	Username  string                           `json:"username,omitempty"`
+	Subject   string                           `json:"subject,omitempty"`
 }
 
 func NewDefaultSession() *DefaultSession {

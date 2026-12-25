@@ -5,6 +5,35 @@ linters:
   enable:
     - gosec
     - misspell
+  settings:
+    misspell:
+      # "strat" is a variable name for a strategy, not a misspelling.
+      ignore-rules:
+        - strat
+    staticcheck:
+      # The defaults, plus style rewrites that would churn security code
+      # without changing behavior, and capitalized error strings, which are
+      # part of the public API.
+      checks:
+        - all
+        - -ST1000
+        - -ST1003
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+        - -ST1005
+        - -QF1001
+        - -QF1003
+        - -QF1008
+  exclusions:
+    rules:
+      # Test fixtures hold sample secrets, use non-cryptographic randomness, and
+      # run test servers that echo their input.
+      - path: (_test\.go|^integration/)
+        linters:
+          - gosec
+        text: "G101|G107|G120|G404|G705"
 formatters:
   enable:
     - gofmt

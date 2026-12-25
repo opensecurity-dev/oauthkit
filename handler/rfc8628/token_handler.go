@@ -220,7 +220,7 @@ func (c *DeviceCodeTokenEndpointHandler) revokeTokens(ctx context.Context, reqId
 	revokeAndAppendErr := func(tokenType string, revokeFunc func(context.Context, string) error) {
 		if err := revokeFunc(ctx, reqId); err != nil {
 			hint += fmt.Sprintf(" Additionally, an error occurred during processing the %s token revocation.", tokenType)
-			debug.WriteString(fmt.Sprintf("Revocation of %s token lead to error %s.", tokenType, err.Error()))
+			fmt.Fprintf(&debug, "Revocation of %s token lead to error %s.", tokenType, err.Error())
 		}
 	}
 
