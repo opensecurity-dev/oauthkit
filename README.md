@@ -56,6 +56,9 @@ oauthkit's first release is fosite's latest code with these changes:
 3. **JWT-bearer assertions** (RFC 7523) are accepted only when signed with an
    asymmetric algorithm (RSA, RSA-PSS, ECDSA or EdDSA), since they are always
    verified with a registered public key.
+4. **Request size.** Endpoints reject request bodies larger than
+   `oauthkit.MaxRequestBodySize` (1 MiB), and a client's JSON Web Key Set
+   fetched from its `jwks_uri` is read up to 1 MiB.
 
 fosite's master branch also contains changes made after v0.49.0, such as the
 device authorization grant. See fosite's
