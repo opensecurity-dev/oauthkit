@@ -10,8 +10,8 @@ import (
 
 	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
 
-	"github.com/go-jose/go-jose/v3"
-	"github.com/go-jose/go-jose/v3/jwt"
+	"github.com/go-jose/go-jose/v4"
+	"github.com/go-jose/go-jose/v4/jwt"
 
 	"github.com/opensecurity-dev/oauthkit"
 	"github.com/ory/x/errorsx"
@@ -39,6 +39,16 @@ type Handler struct {
 
 var _ oauthkit.TokenEndpointHandler = (*Handler)(nil)
 
+// assertionSignatureAlgorithms lists the JWS algorithms accepted in an
+// assertion's "alg" header. An assertion is verified with a public key the
+// issuer registered (RFC 7523 section 3), so only asymmetric algorithms apply.
+var assertionSignatureAlgorithms = []jose.SignatureAlgorithm{
+	jose.RS256, jose.RS384, jose.RS512,
+	jose.PS256, jose.PS384, jose.PS512,
+	jose.ES256, jose.ES384, jose.ES512,
+	jose.EdDSA,
+}
+
 // HandleTokenEndpointRequest implements https://tools.ietf.org/html/rfc6749#section-4.1.3 (everything) and
 // https://tools.ietf.org/html/rfc7523#section-2.1 (everything)
 func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request oauthkit.AccessRequester) error {
@@ -51,7 +61,7 @@ func (c *Handler) HandleTokenEndpointRequest(ctx context.Context, request oauthk
 		return errorsx.WithStack(oauthkit.ErrInvalidRequest.WithHintf("The assertion request parameter must be set when using grant_type of '%s'.", grantTypeJWTBearer))
 	}
 
-	token, err := jwt.ParseSigned(assertion)
+	token, err := jwt.ParseSigned(assertion, assertionSignatureAlgorithms)
 	if err != nil {
 		return errorsx.WithStack(oauthkit.ErrInvalidGrant.
 			WithHint("Unable to parse JSON Web Token passed in \"assertion\" request parameter.").
