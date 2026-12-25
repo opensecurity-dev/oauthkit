@@ -1,0 +1,9 @@
+oauthkit
+https://github.com/opensecurity-dev/oauthkit
+
+oauthkit is derived from fosite (https://github.com/ory/fosite),
+Copyright © Ory Corp and the fosite contributors, licensed under the
+Apache License, Version 2.0.
+
+Source files carry their original copyright notices. Changes made in
+oauthkit are recorded in its git history and changelog.

@@ -1,56 +1,29 @@
-<!-- AUTO-GENERATED, DO NOT EDIT! -->
-<!-- Please edit the original at https://github.com/ory/meta/blob/master/templates/repository/common/SECURITY.md -->
+# Security Policy
 
-# Ory Security Policy
+## Supported Versions
 
-This policy outlines Ory's security commitments and practices for users across
-different licensing and deployment models.
-
-To learn more about Ory's security service level agreements (SLAs) and
-processes, please [contact us](https://www.ory.sh/contact/).
-
-## Ory Network Users
-
-- **Security SLA:** Ory addresses vulnerabilities in the Ory Network according
-  to the following guidelines:
-  - Critical: Typically addressed within 14 days.
-  - High: Typically addressed within 30 days.
-  - Medium: Typically addressed within 90 days.
-  - Low: Typically addressed within 180 days.
-  - Informational: Addressed as necessary.  
-    These timelines are targets and may vary based on specific circumstances.
-- **Release Schedule:** Updates are deployed to the Ory Network as
-  vulnerabilities are resolved.
-- **Version Support:** The Ory Network always runs the latest version, ensuring
-  up-to-date security fixes.
-
-## Ory Enterprise License Customers
-
-- **Security SLA:** Ory addresses vulnerabilities based on their severity:
-  - Critical: Typically addressed within 14 days.
-  - High: Typically addressed within 30 days.
-  - Medium: Typically addressed within 90 days.
-  - Low: Typically addressed within 180 days.
-  - Informational: Addressed as necessary.  
-    These timelines are targets and may vary based on specific circumstances.
-- **Release Schedule:** Updates are made available as vulnerabilities are
-  resolved. Ory works closely with enterprise customers to ensure timely updates
-  that align with their operational needs.
-- **Version Support:** Ory may provide security support for multiple versions,
-  depending on the terms of the enterprise agreement.
-
-## Apache 2.0 License Users
-
-- **Security SLA:** Ory does not provide a formal SLA for security issues under
-  the Apache 2.0 License.
-- **Release Schedule:** Releases prioritize new functionality and include fixes
-  for known security vulnerabilities at the time of release. While major
-  releases typically occur one to two times per year, Ory does not guarantee a
-  fixed release schedule.
-- **Version Support:** Security patches are only provided for the latest release
-  version.
+Security fixes are released for the latest minor version. oauthkit is
+pre-1.0, so upgrade to the latest release to receive fixes.
 
 ## Reporting a Vulnerability
 
-For details on how to report security vulnerabilities, visit our
-[security policy documentation](https://www.ory.sh/docs/ecosystem/security).
+Please report vulnerabilities privately, by either:
+
+- [GitHub private vulnerability reporting](https://github.com/opensecurity-dev/oauthkit/security/advisories/new), or
+- email to [security@opensecurity.dev](mailto:security@opensecurity.dev).
+
+Do not open a public issue for a vulnerability.
+
+Include the affected version, a description of the issue, and steps or code to
+reproduce it. We acknowledge reports within 3 business days and keep you
+informed as we investigate and fix.
+
+## Disclosure
+
+Fixes are released as a new version with a GitHub security advisory and a CVE
+where one applies. We credit reporters unless they ask us not to.
+
+## Dependencies
+
+CI runs govulncheck on every change and weekly, so newly disclosed
+vulnerabilities in dependencies are found even when the code has not changed.

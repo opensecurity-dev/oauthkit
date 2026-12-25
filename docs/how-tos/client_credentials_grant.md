@@ -1,6 +1,6 @@
 # Client Credentials Grant
 
-The following example configures a _fosite_ _OAuth2 Provider_ for issuing _JWT_
+The following example configures a _oauthkit_ _OAuth2 Provider_ for issuing _JWT_
 _access tokens_ using the _Client Credentials Grant_. This grant allows a client
 to request access tokens using only its client credentials at the _Token
 Endpoint_(see
@@ -9,7 +9,7 @@ aim, this _how-to_ configures:
 
 - RSA _JWT Strategy_ to sign JWT _access tokens_
 - _Token Endpoint_ http handler
-- A `fosite.OAuth2Provider` that provides the following services:
+- A `oauthkit.OAuth2Provider` that provides the following services:
   - Create and validate
     [_OAuth2 Access Token Requests_](https://tools.ietf.org/html/rfc6749#section-4.1.3)
     with _Client Credentials Grant_
@@ -30,12 +30,12 @@ package main
 import (
 	"net/http"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/handler/oauth2"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/handler/oauth2"
 )
 
 type tokenHandler struct {
-	oauth fosite.OAuth2Provider
+	oauth oauthkit.OAuth2Provider
 }
 
 func (t *tokenHandler) TokenHandler(w http.ResponseWriter, r *http.Request) {
@@ -94,9 +94,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ory/fosite"
-	"github.com/ory/fosite/compose"
-	"github.com/ory/fosite/storage"
+	"github.com/opensecurity-dev/oauthkit"
+	"github.com/opensecurity-dev/oauthkit/compose"
+	"github.com/opensecurity-dev/oauthkit/storage"
 )
 
 func main() {
@@ -109,7 +109,7 @@ func main() {
 	var storage = storage.NewMemoryStore()
 
 	// Register a test client in the memory store
-	storage.Clients["test-client"] = &fosite.DefaultClient{
+	storage.Clients["test-client"] = &oauthkit.DefaultClient{
 		ID:         "test-client",
 		Secret:     []byte(`$2a$10$IxMdI6d.LIRZPpSfEwNoeu4rY3FhDREsxFJXikcgdRRAStxUlsuEO`), // = "foobar"
 		GrantTypes: []string{"client_credentials"},
