@@ -72,9 +72,12 @@ The documentation site is at
 
 - [Getting started](docs/getting-started.md): a complete authorization server.
 - [Migrating from fosite](docs/migrating.md).
+- A page for each flow, from the
+  [authorization code grant](docs/flows/authorization-code.md) to
+  [OpenID Connect](docs/flows/openid-connect.md), and a
+  [configuration reference](docs/reference/configuration.md).
 - Guides to [scopes](docs/guides/scopes.md),
-  [storage and handlers](docs/guides/storage-and-handlers.md), the
-  [client credentials grant](docs/guides/client-credentials.md) and
+  [storage and handlers](docs/guides/storage-and-handlers.md) and
   [translating error messages](docs/guides/translations.md).
 - [API reference](https://pkg.go.dev/github.com/opensecurity-dev/oauthkit).
 

@@ -46,18 +46,28 @@ nav:
   - Getting started: getting-started.md
   - Migrating from fosite: migrating.md
   - Security: security.md
+  - Flows:
+      - Authorization code and PKCE: flows/authorization-code.md
+      - Refresh tokens: flows/refresh-tokens.md
+      - Client credentials: flows/client-credentials.md
+      - Device authorization: flows/device-authorization.md
+      - Pushed authorization requests: flows/pushed-authorization.md
+      - JWT bearer grant: flows/jwt-bearer.md
+      - Introspection and revocation: flows/introspection-and-revocation.md
+      - OpenID Connect: flows/openid-connect.md
   - Guides:
       - Scopes: guides/scopes.md
       - Storage and handlers: guides/storage-and-handlers.md
-      - Client credentials grant: guides/client-credentials.md
       - Translating error messages: guides/translations.md
-  - API reference: https://pkg.go.dev/github.com/opensecurity-dev/oauthkit
+  - Reference:
+      - Configuration: reference/configuration.md
+      - API reference: https://pkg.go.dev/github.com/opensecurity-dev/oauthkit
   - Changelog: changelog.md
   - Releases:
       - v0.50.0: releases/v0.50.0.md
   - fosite history:
-      - Changelog: history/fosite-CHANGELOG.md
-      - Upgrade notes: history/fosite-HISTORY.md
+      - fosite changelog: history/fosite-CHANGELOG.md
+      - fosite upgrade notes: history/fosite-HISTORY.md
 
 extra:
   social:

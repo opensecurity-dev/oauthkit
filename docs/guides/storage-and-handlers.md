@@ -45,6 +45,10 @@ The [`compose`](https://pkg.go.dev/github.com/opensecurity-dev/oauthkit/compose)
 package has a factory for each handler. `compose.Compose` builds a provider
 from the factories you pass, and `compose.ComposeAllEnabled` enables them all.
 
+Each [flow page](../flows/authorization-code.md) lists the factories and
+storage interfaces it needs, and the
+[configuration reference](../reference/configuration.md) lists every setting.
+
 ## Stateless JWT introspection
 
 `compose.OAuth2StatelessJWTIntrospectionFactory` validates JWT access tokens

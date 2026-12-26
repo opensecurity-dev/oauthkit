@@ -24,6 +24,16 @@ oauthkit requires Go 1.26 or later.
   existing fosite server.
 - [Security](security.md): what oauthkit protects against and what remains
   your responsibility.
+- Flows: [authorization code and PKCE](flows/authorization-code.md),
+  [refresh tokens](flows/refresh-tokens.md),
+  [client credentials](flows/client-credentials.md),
+  [device authorization](flows/device-authorization.md),
+  [pushed authorization requests](flows/pushed-authorization.md),
+  [JWT bearer](flows/jwt-bearer.md),
+  [introspection and revocation](flows/introspection-and-revocation.md) and
+  [OpenID Connect](flows/openid-connect.md).
+- [Configuration reference](reference/configuration.md): every setting and
+  its default.
 - [API reference](https://pkg.go.dev/github.com/opensecurity-dev/oauthkit) on
   pkg.go.dev.
 

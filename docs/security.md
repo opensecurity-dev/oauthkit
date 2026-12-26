@@ -38,11 +38,14 @@ oauthkit follows the
 
 It adds these safeguards:
 
-- **Required state and nonce.** Requests without a sufficiently random
-  `state`, or OpenID Connect `nonce`, are rejected.
+- **Required state and nonce.** Authorization requests must carry a `state`
+  of at least `MinParameterEntropy` characters (8 by default). An OpenID
+  Connect `nonce` must meet the same length, and the implicit flow requires
+  one.
 - **Signed opaque tokens.** Opaque tokens have the form `<key>.<signature>`,
-  where the signature is an HMAC-SHA256 over the key with the global secret, so
-  a forged token fails before any storage lookup.
+  where the signature is an HMAC over the key with the global secret
+  (HMAC-SHA-512/256 unless `HMACHasher` is set), so a forged token fails
+  before any storage lookup. The global secret must be at least 32 bytes.
 - **Explicit JOSE algorithms.** Tokens are parsed with an explicit list of
   accepted signature algorithms, and JWT-bearer assertions must use an
   asymmetric one.

@@ -35,7 +35,7 @@ var provider oauthkit.OAuth2Provider
 
 func main() {
 	// Signs access tokens, refresh tokens and authorization codes. It must be
-	// exactly 32 bytes. Load it from your secret store in a real deployment.
+	// at least 32 bytes. Load it from your secret store in a real deployment.
 	secret := []byte("my super secret signing password")
 
 	// Signs ID tokens and JWT access tokens.
@@ -172,5 +172,5 @@ to an empty slice to issue refresh tokens for every grant.
 
 The [integration tests](https://github.com/opensecurity-dev/oauthkit/tree/main/integration)
 exercise each handler, and the
-[client credentials guide](guides/client-credentials.md) builds a token
+[client credentials guide](flows/client-credentials.md) builds a token
 endpoint that issues JWT access tokens.
